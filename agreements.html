@@ -5,7 +5,7 @@
 <title>إدارة الاتفاقيات | قوافل الحرمين</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--n:#0b3556;--g:#c99a32;--bg:#f4f6f8;--card:#fff;--line:#e2e8ec;--text:#17384f;--muted:#718390;--green:#18734e;--red:#a43b3b;--orange:#956b12}
+:root{--n:#182B3F;--g:#C9A16B;--bg:#F4F5F6;--card:#fff;--line:#e2e8ec;--text:#253746;--muted:#718390;--green:#18734e;--red:#a43b3b;--orange:#956b12}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Tahoma,Arial;color:var(--text)}button,input,select,textarea{font:inherit}
 .top{background:var(--n);color:#fff;padding:12px 22px}.topin{max-width:1400px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:10px}.brand{display:flex;align-items:center;gap:10px}.logo{width:48px;height:44px;object-fit:contain;background:#fff;border:1px solid var(--g);border-radius:9px}.brand b{display:block;font-size:18px}.brand small{display:block;color:#e5c878;font-size:10px;margin-top:3px}.top a,.top button{color:#fff;text-decoration:none;border:1px solid #ffffff35;background:#ffffff10;border-radius:9px;padding:8px 11px;font-weight:800;cursor:pointer}
 .wrap{max-width:1400px;margin:auto;padding:22px}.head{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:15px}.head h1{margin:0;color:var(--n);font-size:25px}.head p{margin:6px 0 0;color:var(--muted);font-size:11px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:17px;margin-bottom:15px;box-shadow:0 6px 24px rgba(11,53,86,.06)}
@@ -17,7 +17,7 @@
 .badge{display:inline-block;padding:5px 8px;border-radius:999px;font-size:9px;font-weight:900}.b-green{background:#e8f7ef;color:var(--green)}.b-orange{background:#fff4d9;color:#7b5b0e}.b-gray{background:#edf3f6;color:#526671}.b-red{background:#fff0f0;color:var(--red)}
 .agreement-row{cursor:pointer}.agreement-row:hover td{background:#fbfdfe}
 .detail{background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:13px;margin-top:10px}.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:10px}.slot{background:#fff;border:1px solid #dce5ea;border-radius:12px;padding:10px;min-height:75px}.slot.empty{border-style:dashed;text-align:center}.slot b{display:block;color:var(--n);font-size:11px}.slot small{display:block;color:var(--muted);margin-top:4px;font-size:9px}.slot .slot-actions{display:flex;gap:5px;margin-top:7px}.slot .slot-actions button{font-size:9px;padding:6px 7px}
-.candidate{position:fixed;inset:0;background:#072b49a8;display:flex;align-items:center;justify-content:center;padding:14px;z-index:100}.candidate-card{width:min(700px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:18px;padding:18px}.candidate-list{display:grid;gap:7px;margin-top:10px}.candidate-item{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--line);border-radius:11px;padding:10px}.candidate-item b{font-size:11px}.candidate-item small{display:block;color:var(--muted);font-size:9px;margin-top:3px}
+.candidate{position:fixed;inset:0;background:#142638a8;display:flex;align-items:center;justify-content:center;padding:14px;z-index:100}.candidate-card{width:min(700px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:18px;padding:18px}.candidate-list{display:grid;gap:7px;margin-top:10px}.candidate-item{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--line);border-radius:11px;padding:10px}.candidate-item b{font-size:11px}.candidate-item small{display:block;color:var(--muted);font-size:9px;margin-top:3px}
 .notice{background:#fff9ec;border:1px solid #efd9a6;color:#72551a;padding:11px;border-radius:11px;font-size:10px;line-height:1.8}
 .trip-checkboxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;max-height:260px;overflow:auto;padding:2px}
 .trip-check{display:flex;align-items:center;gap:10px;border:1px solid #d8e1e6;border-radius:11px;padding:10px 11px;background:#fff;cursor:pointer;transition:.15s}
@@ -36,24 +36,24 @@
 #qawafelDrawerOverlay.show{display:block}
 #qawafelDrawer{position:fixed;right:-330px;top:0;width:310px;height:100vh;background:#fff;z-index:9999;box-shadow:-12px 0 35px #0003;transition:right .22s;direction:rtl;overflow:auto}
 #qawafelDrawer.open{right:0}
-#qawafelDrawer .qd-head{padding:18px 16px;background:#082f50;color:#fff;border-bottom:2px solid #c99a32}
-#qawafelDrawer .qd-head b{display:block;font-size:14px}.qd-head small{display:block;color:#e4c878;font-size:9px;margin-top:5px}
+#qawafelDrawer .qd-head{padding:18px 16px;background:#182B3F;color:#fff;border-bottom:2px solid #C9A16B}
+#qawafelDrawer .qd-head b{display:block;font-size:14px}.qd-head small{display:block;color:#E7D2B3;font-size:9px;margin-top:5px}
 #qawafelDrawer .qd-tools{display:flex;gap:7px;margin-top:10px}
 #qawafelDrawer .qd-search{flex:1;border:0;border-radius:9px;height:34px;padding:0 10px;font:800 10px Tahoma;background:#fff}
 #qawafelDrawer .qd-section{padding:6px 9px;margin-top:4px}
-#qawafelDrawer .qd-section>button{width:100%;border:0;background:#f5f8fa;color:#18384f;border-radius:11px;padding:11px 12px;display:flex;justify-content:space-between;font:900 11px Tahoma;cursor:pointer}
+#qawafelDrawer .qd-section>button{width:100%;border:0;background:#f5f8fa;color:#253746;border-radius:11px;padding:11px 12px;display:flex;justify-content:space-between;font:900 11px Tahoma;cursor:pointer}
 #qawafelDrawer .qd-links{display:none;padding-top:2px}.qd-section.open+.qd-links{display:block}
-#qawafelDrawer .qd-link{display:flex;align-items:center;gap:10px;margin:3px 9px;padding:10px;border-radius:10px;color:#18384f;text-decoration:none;font:900 10px Tahoma}
-#qawafelDrawer .qd-link:hover,#qawafelDrawer .qd-link.active{background:#edf4f8;color:#082f50}
+#qawafelDrawer .qd-link{display:flex;align-items:center;gap:10px;margin:3px 9px;padding:10px;border-radius:10px;color:#253746;text-decoration:none;font:900 10px Tahoma}
+#qawafelDrawer .qd-link:hover,#qawafelDrawer .qd-link.active{background:#edf4f8;color:#182B3F}
 #qawafelDrawer .qd-ico{width:29px;height:29px;border-radius:8px;background:#f1f5f7;display:grid;place-items:center}
 #qawafelDrawer .qd-arrow{color:#718390}.qd-searching .qd-section,.qd-searching .qd-links{display:none!important}
 #qawafelDrawer .qd-searching .qd-section.match,.qd-searching .qd-links.match{display:block!important}
 @media(max-width:600px){#qawafelDrawer{width:min(310px,88vw)}}
-</style><style id="qawafel-agreement-delete-v288">.agreement-delete-btn{background:#fff0f0!important;color:#a43b3b!important;border:1px solid #efcaca!important}.agreement-delete-btn:hover{background:#ffe4e4!important}</style><style id="qawafel-live-selection-counter">#groupSelectionFloating{display:none;position:fixed;left:12px;top:50%;transform:translateY(-50%);z-index:10000;display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px 10px;background:#0b3556;color:#fff;border:2px solid #c99a32;border-radius:16px;box-shadow:0 6px 24px #092b4770;font:900 12px Tahoma;white-space:nowrap;pointer-events:none}#groupSelectionFloating strong{display:inline-grid;place-items:center;min-width:32px;height:32px;padding:0 8px;border-radius:50%;background:#c99a32;color:#fff;font-size:16px}#groupSelectionFloating small{font-size:11px;color:#f3dfb1}@media(max-width:550px){#groupSelectionFloating{left:7px;padding:10px 8px;gap:6px;border-radius:13px;font-size:11px}}</style><style id="qawafel-group-drag-select">#groupPilgrimList .group-pilgrim-item{touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}#groupPilgrimList .group-pilgrim-item input{pointer-events:none}</style>
+</style><style id="qawafel-agreement-delete-v288">.agreement-delete-btn{background:#fff0f0!important;color:#a43b3b!important;border:1px solid #efcaca!important}.agreement-delete-btn:hover{background:#ffe4e4!important}</style><style id="qawafel-live-selection-counter">#groupSelectionFloating{display:none;position:fixed;left:12px;top:50%;transform:translateY(-50%);z-index:10000;display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px 10px;background:#182B3F;color:#fff;border:2px solid #C9A16B;border-radius:16px;box-shadow:0 6px 24px #092b4770;font:900 12px Tahoma;white-space:nowrap;pointer-events:none}#groupSelectionFloating strong{display:inline-grid;place-items:center;min-width:32px;height:32px;padding:0 8px;border-radius:50%;background:#C9A16B;color:#fff;font-size:16px}#groupSelectionFloating small{font-size:11px;color:#f3dfb1}@media(max-width:550px){#groupSelectionFloating{left:7px;padding:10px 8px;gap:6px;border-radius:13px;font-size:11px}}</style><style id="qawafel-group-drag-select">#groupPilgrimList .group-pilgrim-item{touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}#groupPilgrimList .group-pilgrim-item input{pointer-events:none}</style>
 </head>
 <body>
 <div id="groupSelectionFloating" aria-live="polite"><small>المعتمرون المحددون</small><strong id="groupSelectionFloatingCount">0</strong><small>معتمر</small></div>
-<header class="top"><div class="topin"><div class="brand"><img src="./logo.png" class="logo"><div><b>قوافل الحرمين</b><small>إدارة الاتفاقيات</small></div></div><div class="toolbar"><a href="./internal.html">⌂ لوحة الإدارة</a><a href="./nusuk.html">🛂 نسك</a><button id="logout">تسجيل الخروج</button></div></div></header>
+<header class="top"><div class="topin"><div class="brand"><img src="./logo-new.svg" class="logo"><div><b>قوافل الحرمين</b><small>إدارة الاتفاقيات</small></div></div><div class="toolbar"><a href="./internal.html">⌂ لوحة الإدارة</a><a href="./nusuk.html">🛂 نسك</a><button id="logout">تسجيل الخروج</button></div></div></header>
 <div id="qawafelDrawerOverlay"></div>
 <aside id="qawafelDrawer">
 <div class="qd-head"><b>قائمة إدارة الشركة</b><small>التنقل السريع بين أقسام قوافل الحرمين</small><div class="qd-tools"><input id="qdSearch" class="qd-search" placeholder="ابحث بأول حرف من القسم" autocomplete="off"></div></div>
@@ -469,7 +469,7 @@ function slotHtml(a){
    const transferred=x.status==='transferred';
    const otherTrip=!!selectedProgram&&x.program_id!==selectedProgram;
    const op=PROGRAMS.find(z=>z.id===x.program_id);
-   if(otherTrip)return `<div class="slot" style="background:#f4f6f8"><b>الخانة ${n}</b><div style="margin-top:5px"><b>${esc(p?.full_name||'معتمر')}</b><small>${esc(p?.passport_number||p?.profile_code||'—')}</small></div><small>🔒 مستخدمة في رحلة أخرى: ${esc(op?programLabel(op):'رحلة سابقة')}</small></div>`;
+   if(otherTrip)return `<div class="slot" style="background:#F4F5F6"><b>الخانة ${n}</b><div style="margin-top:5px"><b>${esc(p?.full_name||'معتمر')}</b><small>${esc(p?.passport_number||p?.profile_code||'—')}</small></div><small>🔒 مستخدمة في رحلة أخرى: ${esc(op?programLabel(op):'رحلة سابقة')}</small></div>`;
    return `<div class="slot"><b>الخانة ${n}</b><div style="margin-top:5px"><b>${esc(p?.full_name||'معتمر')}</b><small>${esc(p?.passport_number||p?.profile_code||'—')}</small></div><small>${transferred?'🔵 تم الترحيل إلى الفيزا':'🟡 محجوز ولم يُرحّل'}</small><div class="slot-actions">${!transferred?`<button class="btn orange" onclick="transferOne('${x.id}')">ترحيل إلى الفيزا</button><button class="btn red" onclick="removeAssignment('${x.id}')">إخلاء</button>`:''}</div></div>`;
  }).join('');
 }

@@ -7,7 +7,7 @@
 <title>V162 — المعتمرون | قوافل الحرمين</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'"></script>
 <style>body.auth-pending #login{display:none!important}
-:root{--n:#0c3b63;--d:#072b49;--g:#c79a3b;--c:#f7f5ef;--l:#dfe6ea;--r:#a33}
+:root{--n:#182B3F;--d:#142638;--g:#C9A16B;--c:#F4F5F6;--l:#dfe6ea;--r:#a33}
 *{box-sizing:border-box}body{margin:0;background:var(--c);color:#17364e;font-family:Tahoma,Arial}
 .top{background:var(--d);color:#fff;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .top small{display:block;color:#e1bd72;margin-top:4px}.wrap{max-width:1200px;margin:auto;padding:18px}
@@ -30,18 +30,18 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #ccd7df;border-ra
  .badge-tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.badge-tools select{max-width:360px}.photo-preview{width:90px;height:110px;border:1px dashed #b9c7d0;border-radius:10px;object-fit:cover;background:#f5f7f8;display:block;margin-top:7px}
 .badge-grid{display:grid;grid-template-columns:repeat(2,60mm);gap:8mm;padding:10mm;justify-content:center}
 .print-badge{width:60mm;height:90mm;border:0;border-radius:4mm;background:#fff;position:relative;overflow:hidden;box-shadow:0 2px 8px #0002;page-break-inside:avoid;color:#17364e;border:0.45mm solid #c9d5dd}
-.print-badge:before{content:"";position:absolute;inset:0;border-radius:3.6mm;pointer-events:none;background:linear-gradient(135deg,#fdfcf8 0%,#fff 52%,#f7f5ef 100%)}
-.print-badge .side{position:absolute;top:0;bottom:0;width:4.5mm;background:#072b49}.print-badge .side.r{right:0}.print-badge .side.l{left:0}
-.print-badge .gold-line{position:absolute;right:4.5mm;left:4.5mm;top:24mm;height:.45mm;background:#c79a3b}
+.print-badge:before{content:"";position:absolute;inset:0;border-radius:3.6mm;pointer-events:none;background:linear-gradient(135deg,#fdfcf8 0%,#fff 52%,#F4F5F6 100%)}
+.print-badge .side{position:absolute;top:0;bottom:0;width:4.5mm;background:#142638}.print-badge .side.r{right:0}.print-badge .side.l{left:0}
+.print-badge .gold-line{position:absolute;right:4.5mm;left:4.5mm;top:24mm;height:.45mm;background:#C9A16B}
 .print-badge .badge-content{position:relative;z-index:2;height:100%;padding:5mm 6mm 4mm;display:flex;flex-direction:column;align-items:stretch}
 .print-badge .brand{display:flex;justify-content:center;align-items:center;height:16mm}.print-badge .brand-logo{width:39mm;height:16mm;object-fit:contain}
 .print-badge .tagline{text-align:center;color:#8b6b25;font-weight:800;font-size:2.25mm;margin-top:-1mm}
 .print-badge .person{display:grid;grid-template-columns:1fr 25mm;gap:3mm;align-items:center;margin-top:3.5mm;direction:rtl}
-.print-badge .namebox{min-width:0}.print-badge .name{font-weight:900;font-size:4.25mm;color:#072b49;line-height:1.25}.print-badge .role{font-size:2.25mm;color:#8b6b25;font-weight:800;margin-top:1mm}
-.print-badge .photo{width:25mm;height:29mm;border-radius:2.6mm;object-fit:cover;border:0.6mm solid #c79a3b;background:#eef2f4;display:block}
-.print-badge .info-list{display:flex;flex-direction:column;gap:1.7mm;margin-top:3.5mm;direction:rtl}.print-badge .info{min-height:7.7mm;background:#f5f7f8;border:0.3mm solid #d9e2e7;border-radius:1.8mm;padding:1.3mm 2mm;display:grid;grid-template-columns:27mm 1fr;gap:1mm;align-items:center;font-size:2.25mm;line-height:1.15}.print-badge .info b{color:#0c3b63;font-size:2.05mm}.print-badge .info span{font-weight:800;color:#17364e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.print-badge .footer{margin-top:auto;background:#072b49;color:#fff;border-radius:2.5mm;padding:2.2mm 2mm 2.5mm;text-align:center;direction:rtl}.print-badge .contacts{display:flex;justify-content:center;gap:3mm;direction:ltr;font-size:2.05mm;white-space:nowrap}.print-badge .contacts strong{color:#e2bd67}.print-badge .address{font-size:1.9mm;margin-top:1.1mm;color:#f2f4f5}
-.print-badge .bottom-mark{font-size:2mm;color:#c79a3b;font-weight:900;margin-top:1.1mm}
+.print-badge .namebox{min-width:0}.print-badge .name{font-weight:900;font-size:4.25mm;color:#142638;line-height:1.25}.print-badge .role{font-size:2.25mm;color:#8b6b25;font-weight:800;margin-top:1mm}
+.print-badge .photo{width:25mm;height:29mm;border-radius:2.6mm;object-fit:cover;border:0.6mm solid #C9A16B;background:#eef2f4;display:block}
+.print-badge .info-list{display:flex;flex-direction:column;gap:1.7mm;margin-top:3.5mm;direction:rtl}.print-badge .info{min-height:7.7mm;background:#f5f7f8;border:0.3mm solid #d9e2e7;border-radius:1.8mm;padding:1.3mm 2mm;display:grid;grid-template-columns:27mm 1fr;gap:1mm;align-items:center;font-size:2.25mm;line-height:1.15}.print-badge .info b{color:#182B3F;font-size:2.05mm}.print-badge .info span{font-weight:800;color:#17364e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.print-badge .footer{margin-top:auto;background:#142638;color:#fff;border-radius:2.5mm;padding:2.2mm 2mm 2.5mm;text-align:center;direction:rtl}.print-badge .contacts{display:flex;justify-content:center;gap:3mm;direction:ltr;font-size:2.05mm;white-space:nowrap}.print-badge .contacts strong{color:#e2bd67}.print-badge .address{font-size:1.9mm;margin-top:1.1mm;color:#f2f4f5}
+.print-badge .bottom-mark{font-size:2mm;color:#C9A16B;font-weight:900;margin-top:1.1mm}
 .print-only{display:none}@media print{body.printing-badges>*{display:none!important}.print-only{display:block!important}.badge-grid{padding:10mm}.print-badge{box-shadow:none}}
 .archive-box{background:#f8fbfd;border:1px solid #d9e3e8;border-radius:14px;padding:14px;margin:15px 0}.archive-box h3{margin:0 0 8px;color:var(--n)}.modal{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;padding:18px;z-index:9999}.modal-card{background:#fff;border-radius:18px;max-width:620px;width:100%;max-height:90vh;overflow:auto;padding:20px;box-shadow:0 20px 60px #0005}.modal-card .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.danger{background:#fff0f0!important;color:#a43b3b!important;border:1px solid #f0c9c9!important}.danger:hover{filter:brightness(.98)}@media(max-width:600px){#rows td:last-child{min-width:170px}.table table{font-size:12px}}
 /* Direct profile entry from a trip: show only the selected pilgrim file. */
@@ -52,22 +52,22 @@ body.focused-profile-view #profile { margin-top:18px; }
 </style>
 
 <style id="qawafel-global-admin-css">
-#qawafelGlobalAdminBar{display:none;position:sticky;top:0;z-index:99999;height:68px;background:#082f50;color:#fff;border-bottom:2px solid #c99a32;box-shadow:0 3px 12px rgba(0,0,0,.14);font-family:Tahoma,Arial,sans-serif;direction:rtl}
+#qawafelGlobalAdminBar{display:none;position:sticky;top:0;z-index:99999;height:68px;background:#182B3F;color:#fff;border-bottom:2px solid #C9A16B;box-shadow:0 3px 12px rgba(0,0,0,.14);font-family:Tahoma,Arial,sans-serif;direction:rtl}
 #qawafelGlobalAdminBar .qga-inner{max-width:1500px;margin:auto;height:100%;padding:7px 18px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:14px}
 #qawafelGlobalAdminBar .qga-brand{display:flex;align-items:center;gap:9px;min-width:210px}
-#qawafelGlobalAdminBar .qga-logo{width:45px;height:45px;background:#fff;border:1px solid #c99a32;border-radius:9px;object-fit:contain;flex:0 0 auto}
+#qawafelGlobalAdminBar .qga-logo{width:45px;height:45px;background:#fff;border:1px solid #C9A16B;border-radius:9px;object-fit:contain;flex:0 0 auto}
 #qawafelGlobalAdminBar .qga-brand-text{min-width:0}
 #qawafelGlobalAdminBar .qga-brand-text b{display:block;font-size:15px;line-height:1.2;white-space:nowrap}
-#qawafelGlobalAdminBar .qga-brand-text small{display:block;color:#e4c878;font-size:10px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+#qawafelGlobalAdminBar .qga-brand-text small{display:block;color:#E7D2B3;font-size:10px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
 #qawafelGlobalAdminBar .qga-user{display:flex;align-items:center;gap:8px;min-width:0;margin-right:auto}
-#qawafelGlobalAdminBar .qga-avatar{width:34px;height:34px;border-radius:50%;background:#c99a32;color:#082f50;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;flex:0 0 auto}
+#qawafelGlobalAdminBar .qga-avatar{width:34px;height:34px;border-radius:50%;background:#C9A16B;color:#182B3F;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;flex:0 0 auto}
 #qawafelGlobalAdminBar .qga-text{display:flex;flex-direction:column;line-height:1.15;min-width:0}
 #qawafelGlobalAdminBar .qga-name{font-weight:900;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
 #qawafelGlobalAdminBar .qga-role{font-size:9px;opacity:.82;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
 #qawafelGlobalAdminBar .qga-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
 #qawafelGlobalAdminBar .qga-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid #ffffff35;border-radius:9px;padding:8px 10px;font-weight:900;font-size:10px;white-space:nowrap;text-decoration:none;cursor:pointer}
 #qawafelGlobalAdminBar .qga-dashboard{background:#ffffff12;color:#fff}
-#qawafelGlobalAdminBar .qga-home{background:#c99a32;color:#082f50;border-color:#c99a32}
+#qawafelGlobalAdminBar .qga-home{background:#C9A16B;color:#182B3F;border-color:#C9A16B}
 #qawafelGlobalAdminBar .qga-logout{background:#ffffff12;color:#fff}
 #qawafelGlobalAdminBar .qga-menu{display:inline-flex;background:#ffffff12;color:#fff}
 .top{display:none!important}
@@ -94,14 +94,14 @@ body.focused-profile-view #profile { margin-top:18px; }
 #qawafelAdminDrawerOverlay.show{display:block}
 #qawafelAdminDrawer{position:fixed;right:-330px;top:68px;width:310px;height:calc(100vh - 68px);background:#fff;z-index:99991;box-shadow:-12px 0 35px rgba(0,0,0,.18);transition:right .22s ease;direction:rtl;overflow:auto}
 #qawafelAdminDrawer.open{right:0}
-#qawafelAdminDrawer .qad-head{padding:18px 16px 13px;background:#082f50;color:#fff;border-bottom:2px solid #c99a32}
+#qawafelAdminDrawer .qad-head{padding:18px 16px 13px;background:#182B3F;color:#fff;border-bottom:2px solid #C9A16B}
 #qawafelAdminDrawer .qad-head b{display:block;font-size:14px}
-#qawafelAdminDrawer .qad-head small{display:block;color:#e4c878;font-size:9px;margin-top:5px}
+#qawafelAdminDrawer .qad-head small{display:block;color:#E7D2B3;font-size:9px;margin-top:5px}
 #qawafelAdminDrawer .qad-section{padding:13px 13px 4px;color:#8a98a1;font-size:10px;font-weight:900}
-#qawafelAdminDrawer .qad-link{display:flex;align-items:center;gap:11px;margin:3px 9px;padding:11px 10px;border-radius:11px;color:#18384f;text-decoration:none;font-size:11px;font-weight:900}
-#qawafelAdminDrawer .qad-link:hover,#qawafelAdminDrawer .qad-link.active{background:#edf4f8;color:#082f50}
-#qawafelAdminDrawer .qad-ico{width:32px;height:32px;border-radius:9px;background:#f1f5f7;display:grid;place-items:center;color:#155985;font-size:12px;flex:0 0 auto}
-#qawafelAdminDrawer .qad-link.active .qad-ico{background:#082f50;color:#fff}
+#qawafelAdminDrawer .qad-link{display:flex;align-items:center;gap:11px;margin:3px 9px;padding:11px 10px;border-radius:11px;color:#253746;text-decoration:none;font-size:11px;font-weight:900}
+#qawafelAdminDrawer .qad-link:hover,#qawafelAdminDrawer .qad-link.active{background:#edf4f8;color:#182B3F}
+#qawafelAdminDrawer .qad-ico{width:32px;height:32px;border-radius:9px;background:#f1f5f7;display:grid;place-items:center;color:#29465F;font-size:12px;flex:0 0 auto}
+#qawafelAdminDrawer .qad-link.active .qad-ico{background:#182B3F;color:#fff}
 #qawafelAdminDrawer .qad-foot{margin:15px 14px;padding:13px 10px;border-top:1px solid #e3e9ee;color:#718390;font-size:9px;line-height:1.7}
 #qawafelGlobalAdminBar .qga-menu{display:inline-flex!important}
 /* The old page sidebars are replaced by the global drawer */
@@ -120,7 +120,7 @@ body.focused-profile-view #profile { margin-top:18px; }
 #qawafelAdminDrawerOverlay{z-index:100000}
 </style>
 <style id="v111-passport-ui">
-.passport-first-box{border:2px solid #d7e4eb;border-radius:16px;padding:16px;background:linear-gradient(135deg,#f8fbfd,#fff);margin-bottom:18px}.step-title,.form-section-title{display:flex;align-items:center;gap:10px}.step-title>span,.form-section-title>span{width:32px;height:32px;border-radius:50%;background:#0c3b63;color:#fff;display:grid;place-items:center;font-weight:900;flex:0 0 auto}.step-title b{font-size:17px;color:#072b49}.step-title small{display:block;color:#6b7780;font-size:11px;margin-top:3px}.passport-actions{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0 8px}.passport-status{display:block;color:#687984;font-weight:700}.passport-preview-wrap{margin-top:12px;border:1px solid #d8e2e8;border-radius:13px;padding:10px;background:#f7fafb}.passport-preview{display:block;width:100%;max-height:420px;object-fit:contain;border-radius:9px;background:#eef2f4}.passport-ocr-status{margin-top:8px;font-size:12px;font-weight:800;color:#0c3b63}.smart-crop-status{margin-top:8px;font-size:12px;font-weight:800;color:#0c3b63}.photo-choice{display:flex;gap:8px;flex-wrap:wrap}.form-section-title{border-top:1px solid #dfe6ea;padding-top:16px;margin-top:18px;margin-bottom:10px;color:#072b49}.form-section-title b{font-size:16px}.crop-modal{position:fixed;inset:0;background:#000b;z-index:100005;display:flex;align-items:center;justify-content:center;padding:14px}.crop-card{width:min(900px,100%);max-height:94vh;overflow:auto;background:#fff;border-radius:18px;padding:16px}.crop-stage{position:relative;background:#101820;border-radius:12px;overflow:hidden;text-align:center}.crop-canvas{max-width:100%;max-height:60vh;display:block;margin:auto;touch-action:none}.crop-stage img{max-width:100%;display:block}.crop-card .cropper-container{direction:ltr}.crop-card .cropper-view-box{outline:2px solid #c79a3b}.crop-card .cropper-face{background:transparent}.crop-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.crop-help{font-size:11px;color:#687984;margin-top:8px}.crop-range{width:180px}.ocr-spin{display:inline-block;width:12px;height:12px;border:2px solid #c9d7df;border-top-color:#0c3b63;border-radius:50%;animation:v110spin .8s linear infinite;vertical-align:-2px;margin-left:5px}@keyframes v110spin{to{transform:rotate(360deg)}}
+.passport-first-box{border:2px solid #d7e4eb;border-radius:16px;padding:16px;background:linear-gradient(135deg,#f8fbfd,#fff);margin-bottom:18px}.step-title,.form-section-title{display:flex;align-items:center;gap:10px}.step-title>span,.form-section-title>span{width:32px;height:32px;border-radius:50%;background:#182B3F;color:#fff;display:grid;place-items:center;font-weight:900;flex:0 0 auto}.step-title b{font-size:17px;color:#142638}.step-title small{display:block;color:#6b7780;font-size:11px;margin-top:3px}.passport-actions{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0 8px}.passport-status{display:block;color:#687984;font-weight:700}.passport-preview-wrap{margin-top:12px;border:1px solid #d8e2e8;border-radius:13px;padding:10px;background:#f7fafb}.passport-preview{display:block;width:100%;max-height:420px;object-fit:contain;border-radius:9px;background:#eef2f4}.passport-ocr-status{margin-top:8px;font-size:12px;font-weight:800;color:#182B3F}.smart-crop-status{margin-top:8px;font-size:12px;font-weight:800;color:#182B3F}.photo-choice{display:flex;gap:8px;flex-wrap:wrap}.form-section-title{border-top:1px solid #dfe6ea;padding-top:16px;margin-top:18px;margin-bottom:10px;color:#142638}.form-section-title b{font-size:16px}.crop-modal{position:fixed;inset:0;background:#000b;z-index:100005;display:flex;align-items:center;justify-content:center;padding:14px}.crop-card{width:min(900px,100%);max-height:94vh;overflow:auto;background:#fff;border-radius:18px;padding:16px}.crop-stage{position:relative;background:#101820;border-radius:12px;overflow:hidden;text-align:center}.crop-canvas{max-width:100%;max-height:60vh;display:block;margin:auto;touch-action:none}.crop-stage img{max-width:100%;display:block}.crop-card .cropper-container{direction:ltr}.crop-card .cropper-view-box{outline:2px solid #C9A16B}.crop-card .cropper-face{background:transparent}.crop-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.crop-help{font-size:11px;color:#687984;margin-top:8px}.crop-range{width:180px}.ocr-spin{display:inline-block;width:12px;height:12px;border:2px solid #c9d7df;border-top-color:#182B3F;border-radius:50%;animation:v110spin .8s linear infinite;vertical-align:-2px;margin-left:5px}@keyframes v110spin{to{transform:rotate(360deg)}}
 /* V122 clickable image preview */
 .passport-preview,.photo-preview{cursor:zoom-in;transition:transform .15s ease,box-shadow .15s ease}.passport-preview:hover,.photo-preview:hover{transform:scale(1.01);box-shadow:0 8px 24px #0002}.image-lightbox{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;padding:18px;z-index:200000}.image-lightbox-card{position:relative;max-width:min(1100px,96vw);max-height:94vh;background:#111;border-radius:16px;padding:12px;box-shadow:0 24px 80px #0008;display:flex;flex-direction:column;align-items:center;gap:8px}.image-lightbox img{display:block;max-width:92vw;max-height:82vh;width:auto;height:auto;object-fit:contain;border-radius:10px}.image-lightbox-title{color:#fff;font-weight:900;font-size:14px;text-align:center}.image-lightbox-close{position:absolute;top:8px;left:8px;width:38px;height:38px;border:0;border-radius:50%;background:#fff;color:#111;font-size:22px;font-weight:900;cursor:pointer;z-index:2}.image-lightbox-hint{color:#ddd;font-size:11px}
 
@@ -136,7 +136,7 @@ body.focused-profile-view #profile { margin-top:18px; }
 
 <style id="v162-nusuk-ui">
 .nusuk-box{margin-top:12px;border:1px solid #cfe0e8;border-radius:16px;padding:14px;background:linear-gradient(135deg,#f7fbfd,#fff)}
-.nusuk-box h3{margin:0;color:#0c3b63;font-size:16px}.nusuk-box p{margin:6px 0;color:#687984;font-size:11px;line-height:1.7}.nusuk-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.nusuk-btn{background:#087443!important;color:#fff!important}.nusuk-btn[disabled]{opacity:.55;cursor:not-allowed}.nusuk-note{font-size:10px!important;color:#795b16!important;margin-top:9px!important}
+.nusuk-box h3{margin:0;color:#182B3F;font-size:16px}.nusuk-box p{margin:6px 0;color:#687984;font-size:11px;line-height:1.7}.nusuk-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.nusuk-btn{background:#087443!important;color:#fff!important}.nusuk-btn[disabled]{opacity:.55;cursor:not-allowed}.nusuk-note{font-size:10px!important;color:#795b16!important;margin-top:9px!important}
 </style>
 </head>
 <!-- V91 Global Admin Header: persistent public-site button and current user/role -->
@@ -152,7 +152,7 @@ body.focused-profile-view #profile { margin-top:18px; }
     const bar=document.createElement('div'); bar.id='qawafelGlobalAdminBar';
     bar.innerHTML=`<div class="qga-inner">
       <button type="button" class="qga-btn qga-menu" id="qgaMenu" aria-label="فتح قائمة الإدارة">☰</button>
-      <div class="qga-brand"><img class="qga-logo" src="./logo.png" alt="قوافل الحرمين"><div class="qga-brand-text"><b>قوافل الحرمين</b><small id="qgaPageTitle">${PAGE_TITLE}</small></div></div>
+      <div class="qga-brand"><img class="qga-logo" src="./logo-new.svg" alt="قوافل الحرمين"><div class="qga-brand-text"><b>قوافل الحرمين</b><small id="qgaPageTitle">${PAGE_TITLE}</small></div></div>
       <div class="qga-user"><div class="qga-avatar" id="qgaAvatar">ق</div><div class="qga-text"><div class="qga-name" id="qgaName">جاري التحميل...</div><div class="qga-role" id="qgaRole"></div></div></div>
       <div class="qga-actions">
         <a class="qga-btn qga-dashboard" id="qgaDashboard" href="./internal.html">⌂ لوحة الإدارة</a>
@@ -204,7 +204,7 @@ body.focused-profile-view #profile { margin-top:18px; }
 
 
 <div class="top">
-<div style="display:flex;align-items:center;gap:12px"><div style="width:180px;height:82px;background:#fff;border:1px solid var(--g);border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden"><img src="./logo.png" alt="قوافل الحرمين" style="width:100%;height:100%;object-fit:contain"></div><div><b>قوافل الحرمين</b><small>إدارة ملفات المعتمرين</small></div></div>
+<div style="display:flex;align-items:center;gap:12px"><div style="width:180px;height:82px;background:#fff;border:1px solid var(--g);border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden"><img src="./logo-new.svg" alt="قوافل الحرمين" style="width:100%;height:100%;object-fit:contain"></div><div><b>قوافل الحرمين</b><small>إدارة ملفات المعتمرين</small></div></div>
 <div><a class="btn w" href="./internal.html">لوحة الشركة</a> <button id="logout" class="btn w noPrint">خروج</button></div>
 </div>
 
@@ -216,7 +216,7 @@ body.focused-profile-view #profile { margin-top:18px; }
 </div>
 
 <main id="app" class="wrap hide">
-<div id="programViewBanner" class="panel noPrint" style="display:none;margin-top:0;background:#f7fbfd;border-color:#cbdde7"><h2 id="programViewTitle" style="margin:0;color:#0c3b63">إدارة معتمري الرحلة</h2><div id="programViewSub" style="margin-top:5px;color:#6b7780;font-size:12px"></div></div>
+<div id="programViewBanner" class="panel noPrint" style="display:none;margin-top:0;background:#f7fbfd;border-color:#cbdde7"><h2 id="programViewTitle" style="margin:0;color:#182B3F">إدارة معتمري الرحلة</h2><div id="programViewSub" style="margin-top:5px;color:#6b7780;font-size:12px"></div></div>
 
 <div class="stats">
 <div class="stat">المعتمرون<b id="pc">0</b></div>
@@ -243,7 +243,7 @@ body.focused-profile-view #profile { margin-top:18px; }
   <small id="passportHint" class="passport-status">لم يتم رفع الجواز بعد.</small>
   <div id="smartCropStatus" class="passport-ocr-status"></div>
   <div id="passportPreviewWrap" class="passport-preview-wrap hide">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><b style="color:#072b49">👁️ معاينة صفحة الجواز</b><span id="passportPreviewLabel" style="font-size:11px;color:#687984">الصورة الحالية</span></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><b style="color:#142638">👁️ معاينة صفحة الجواز</b><span id="passportPreviewLabel" style="font-size:11px;color:#687984">الصورة الحالية</span></div>
     <img id="passportPreview" class="passport-preview" alt="معاينة صفحة الجواز بعد القص">
     <div id="passportOcrStatus" class="passport-ocr-status"></div>
   </div>
@@ -294,8 +294,8 @@ body.focused-profile-view #profile { margin-top:18px; }
 
 <!-- 6. Payment -->
 <div class="form-section-title"><span>6</span><b>تفاصيل الدفع والتقسيط</b></div>
-<div id="cashDetails" style="grid-column:1/-1;border:1px solid #d9e3e8;border-radius:14px;padding:14px;background:#fffdf5;margin-top:2px"><div style="font-weight:900;color:#0c3b63;margin-bottom:10px">تفاصيل الدفع النقدي</div><div class="cols"><div><label>حالة الدفع *</label><select id="cashPaymentStatus"><option value="paid">تم دفع المبلغ كاملًا</option><option value="partial">دُفعت دفعة مقدمة والباقي قبل السفر</option><option value="unpaid">لم يدفع شيئًا</option></select></div><div><label>المبلغ المدفوع الآن *</label><input id="cashInitial" type="number" min="0" value="0"></div><div id="cashDueWrap" class="hide"><label>موعد دفع المتبقي *</label><input id="cashDueDate" type="date"><small style="display:block;color:#6b7788;margin-top:5px">يجب أن يكون الموعد قبل أو في يوم السفر.</small></div><div><label>المتبقي</label><div id="cashRemaining" class="moneyBox">—</div></div></div><small style="display:block;color:#6b7788;margin-top:9px">حتى في البرنامج النقدي نسجل هل المبلغ مدفوع كاملًا أم توجد دفعة مقدمة والباقي قبل السفر.</small></div>
-<div id="installmentDetails" class="hide" style="grid-column:1/-1;border:1px solid #d9e3e8;border-radius:14px;padding:14px;background:#f8fafc;margin-top:2px"><div style="font-weight:900;color:#0c3b63;margin-bottom:10px">تفاصيل التقسيط</div><div id="installmentPriceHint" style="font-size:13px;color:#8b6b25;margin-bottom:10px;font-weight:700"></div><div class="saleBox" style="margin:10px 0;border-color:#d8c68d;background:#fffaf0"><div class="saleTitle">🛡️ بيانات الكفيل — إلزامية مع نظام الأقساط</div><div class="cols"><div><label>اسم الكفيل *</label><input id="guarantorName" placeholder="اسم الشخص الذي يكفل المعتمر"></div><div><label>هاتف الكفيل *</label><input id="guarantorPhone" type="tel" placeholder="رقم هاتف الكفيل"></div><div><label>صلة الكفيل بالمعتمر</label><input id="guarantorRelation" placeholder="أب، أخ، قريب، صديق..."></div></div><small style="display:block;color:#8b6b25;margin-top:7px">لا يمكن اعتماد الحجز بنظام الأقساط دون اسم الكفيل ورقم هاتفه.</small></div><div class="cols"><div><label>إجمالي البرنامج</label><div id="installmentTotal" class="moneyBox">—</div></div><div><label>المبلغ المدفوع الآن</label><input id="initial" type="number" min="0" value="0"></div><div><label>المبلغ المتبقي</label><div id="installmentRemaining" class="moneyBox">—</div></div><div><label>عدد الأقساط</label><select id="installmentCount"><option value="1">قسط واحد</option><option value="2">قسطان</option><option value="3">3 أقساط</option><option value="4">4 أقساط</option><option value="5">5 أقساط</option><option value="6">6 أقساط</option><option value="12">12 قسطًا</option></select></div><div><label>القسط الشهري التقريبي</label><div id="monthlyAmount" class="moneyBox">—</div></div><div><label>آخر قسط</label><div id="lastInstallment" class="moneyBox">—</div></div></div><small style="display:block;color:#6b7780;margin-top:9px">يتحدث المبلغ المتبقي والقسط الشهري تلقائيًا عند تغيير الدفعة الأولى أو عدد الأقساط.</small></div>
+<div id="cashDetails" style="grid-column:1/-1;border:1px solid #d9e3e8;border-radius:14px;padding:14px;background:#fffdf5;margin-top:2px"><div style="font-weight:900;color:#182B3F;margin-bottom:10px">تفاصيل الدفع النقدي</div><div class="cols"><div><label>حالة الدفع *</label><select id="cashPaymentStatus"><option value="paid">تم دفع المبلغ كاملًا</option><option value="partial">دُفعت دفعة مقدمة والباقي قبل السفر</option><option value="unpaid">لم يدفع شيئًا</option></select></div><div><label>المبلغ المدفوع الآن *</label><input id="cashInitial" type="number" min="0" value="0"></div><div id="cashDueWrap" class="hide"><label>موعد دفع المتبقي *</label><input id="cashDueDate" type="date"><small style="display:block;color:#6b7788;margin-top:5px">يجب أن يكون الموعد قبل أو في يوم السفر.</small></div><div><label>المتبقي</label><div id="cashRemaining" class="moneyBox">—</div></div></div><small style="display:block;color:#6b7788;margin-top:9px">حتى في البرنامج النقدي نسجل هل المبلغ مدفوع كاملًا أم توجد دفعة مقدمة والباقي قبل السفر.</small></div>
+<div id="installmentDetails" class="hide" style="grid-column:1/-1;border:1px solid #d9e3e8;border-radius:14px;padding:14px;background:#f8fafc;margin-top:2px"><div style="font-weight:900;color:#182B3F;margin-bottom:10px">تفاصيل التقسيط</div><div id="installmentPriceHint" style="font-size:13px;color:#8b6b25;margin-bottom:10px;font-weight:700"></div><div class="saleBox" style="margin:10px 0;border-color:#d8c68d;background:#fffaf0"><div class="saleTitle">🛡️ بيانات الكفيل — إلزامية مع نظام الأقساط</div><div class="cols"><div><label>اسم الكفيل *</label><input id="guarantorName" placeholder="اسم الشخص الذي يكفل المعتمر"></div><div><label>هاتف الكفيل *</label><input id="guarantorPhone" type="tel" placeholder="رقم هاتف الكفيل"></div><div><label>صلة الكفيل بالمعتمر</label><input id="guarantorRelation" placeholder="أب، أخ، قريب، صديق..."></div></div><small style="display:block;color:#8b6b25;margin-top:7px">لا يمكن اعتماد الحجز بنظام الأقساط دون اسم الكفيل ورقم هاتفه.</small></div><div class="cols"><div><label>إجمالي البرنامج</label><div id="installmentTotal" class="moneyBox">—</div></div><div><label>المبلغ المدفوع الآن</label><input id="initial" type="number" min="0" value="0"></div><div><label>المبلغ المتبقي</label><div id="installmentRemaining" class="moneyBox">—</div></div><div><label>عدد الأقساط</label><select id="installmentCount"><option value="1">قسط واحد</option><option value="2">قسطان</option><option value="3">3 أقساط</option><option value="4">4 أقساط</option><option value="5">5 أقساط</option><option value="6">6 أقساط</option><option value="12">12 قسطًا</option></select></div><div><label>القسط الشهري التقريبي</label><div id="monthlyAmount" class="moneyBox">—</div></div><div><label>آخر قسط</label><div id="lastInstallment" class="moneyBox">—</div></div></div><small style="display:block;color:#6b7780;margin-top:9px">يتحدث المبلغ المتبقي والقسط الشهري تلقائيًا عند تغيير الدفعة الأولى أو عدد الأقساط.</small></div>
 <div id="scheduleWrap" class="hide section"><h3>جدول الأقساط</h3><div style="background:#f8fafc;border:1px solid #d9e3e8;border-radius:12px;padding:12px;margin-bottom:12px"><label>تاريخ أول قسط *</label><input id="firstInstallmentDate" type="date"><small style="display:block;color:#6b7780;margin-top:6px">بعد تحديد تاريخ أول قسط، يحسب النظام تلقائيًا موعد كل قسط بعده كل 30 يومًا.</small></div><div id="schedule"></div></div>
 
 <!-- Food subscription: separate from company revenue -->
@@ -315,7 +315,7 @@ body.focused-profile-view #profile { margin-top:18px; }
 <!-- 8. Documents and photo -->
 <div class="form-section-title"><span>8</span><b>الصور والمستندات</b></div>
 <div class="cols">
-  <div><label>صورة المعتمر *</label><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="usePassportPhotoBtn" type="button" class="btn p" style="display:none;margin:0">👤 استخدام صورة الجواز</button><button id="photoCropBtn" type="button" class="btn w" style="display:none;margin:0">✂️ تعديل وقص الصورة</button><label class="btn w" style="display:inline-block;margin:0">📷 تصوير صورة أخرى<input id="photoCamera" type="file" accept="image/*" capture="user" style="display:none"></label><label class="btn w" style="display:inline-block;margin:0">📁 رفع صورة أخرى<input id="photoUpload" type="file" accept="image/*" style="display:none"></label></div><small id="photoHint" style="display:block;color:#6b7b88;margin-top:5px">بعد قراءة الجواز يحاول النظام استخراج صورة المعتمر تلقائيًا. إذا كانت غير واضحة، ارفع أو صوّر صورة أخرى.</small><div id="photoPreviewWrap" class="passport-preview-wrap hide" style="max-width:240px;margin-top:10px"><div style="font-weight:900;color:#072b49;margin-bottom:7px">👤 معاينة صورة المعتمر</div><img id="photoPreview" class="photo-preview" style="width:180px;height:220px;margin-top:0;object-fit:cover" alt="معاينة صورة المعتمر"></div><div id="passportPhotoStatus" style="font-size:12px;font-weight:800;color:#176644;margin-top:6px"></div></div>
+  <div><label>صورة المعتمر *</label><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="usePassportPhotoBtn" type="button" class="btn p" style="display:none;margin:0">👤 استخدام صورة الجواز</button><button id="photoCropBtn" type="button" class="btn w" style="display:none;margin:0">✂️ تعديل وقص الصورة</button><label class="btn w" style="display:inline-block;margin:0">📷 تصوير صورة أخرى<input id="photoCamera" type="file" accept="image/*" capture="user" style="display:none"></label><label class="btn w" style="display:inline-block;margin:0">📁 رفع صورة أخرى<input id="photoUpload" type="file" accept="image/*" style="display:none"></label></div><small id="photoHint" style="display:block;color:#6b7b88;margin-top:5px">بعد قراءة الجواز يحاول النظام استخراج صورة المعتمر تلقائيًا. إذا كانت غير واضحة، ارفع أو صوّر صورة أخرى.</small><div id="photoPreviewWrap" class="passport-preview-wrap hide" style="max-width:240px;margin-top:10px"><div style="font-weight:900;color:#142638;margin-bottom:7px">👤 معاينة صورة المعتمر</div><img id="photoPreview" class="photo-preview" style="width:180px;height:220px;margin-top:0;object-fit:cover" alt="معاينة صورة المعتمر"></div><div id="passportPhotoStatus" style="font-size:12px;font-weight:800;color:#176644;margin-top:6px"></div></div>
   <div id="minorWrap" class="hide" style="grid-column:1/-1;border:1px solid #ead9b5;border-radius:12px;padding:12px;background:#fffaf0"><label>المعتمر دون 18 سنة</label><div style="display:flex;gap:14px;flex-wrap:wrap;margin:8px 0"><label><input type="radio" name="guardianAccompanied" value="yes"> نعم، الوالد/ولي الأمر مرافق</label><label><input type="radio" name="guardianAccompanied" value="no" checked> لا، غير مرافق</label></div><small id="minorHint" style="display:block;color:#a33">إذا كان ولي الأمر مرافقًا فلا نطلب وكالة.</small><div id="guardianWrap"><label>وكالة ولي الأمر <span style="color:#8a6b2f;font-weight:700">(يمكن استكمالها لاحقًا)</span></label><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn p" style="display:inline-block;margin:0">📷 تصوير الوكالة<input id="guardianCamera" type="file" accept="image/*,application/pdf" capture="environment" style="display:none"></label><label class="btn w" style="display:inline-block;margin:0">📁 تحميل الوكالة<input id="guardianUpload" type="file" accept="image/*,application/pdf" style="display:none"></label></div><small id="guardianHint" style="display:block;color:#a33;margin-top:5px">مطلوبة لأن ولي الأمر غير مرافق.</small></div></div>
 </div>
 
@@ -333,7 +333,7 @@ body.focused-profile-view #profile { margin-top:18px; }
 <section class="panel">
 <h2>قائمة المعتمرين</h2>
 <section id="foodSubscriptionsPanel" class="panel hide">
- <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0;color:#0c3b63">🍽️ المشتركين بالطعام</h2><small style="color:#687984">قائمة المعتمرين الذين اختاروا الاشتراك بالطعام</small></div><div class="noPrint"><button type="button" class="btn w" id="foodPrintBtn">🖨️ طباعة القائمة</button><button type="button" class="btn w" id="foodCloseBtn">إغلاق</button></div></div>
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0;color:#182B3F">🍽️ المشتركين بالطعام</h2><small style="color:#687984">قائمة المعتمرين الذين اختاروا الاشتراك بالطعام</small></div><div class="noPrint"><button type="button" class="btn w" id="foodPrintBtn">🖨️ طباعة القائمة</button><button type="button" class="btn w" id="foodCloseBtn">إغلاق</button></div></div>
  <div class="stats" style="margin:14px 0"><div class="stat">عدد المشتركين<b id="foodPeopleCount">0</b></div><div class="stat">إجمالي الوجبات<b id="foodMealsTotal">0</b></div><div class="stat">مدفوع<b id="foodPaidCount">0</b></div><div class="stat">غير مدفوع/جزئي<b id="foodUnpaidCount">0</b></div></div>
  <div class="cols noPrint" style="margin-bottom:12px"><div><label>تصفية حسب الرحلة</label><select id="foodProgramFilter"><option value="">كل الرحلات</option></select></div><div><label>بحث بالاسم أو الهاتف</label><input id="foodSearch" placeholder="اكتب اسم المعتمر أو رقم الهاتف"></div></div>
  <div class="table"><table style="min-width:850px"><thead><tr><th>#</th><th>اسم المعتمر</th><th>رقم الهاتف</th><th>الرحلة</th><th>عدد الوجبات</th><th>نوع الوجبات</th><th>مبلغ الطعام</th><th>حالة الدفع</th></tr></thead><tbody id="foodSubscriptionRows"><tr><td colspan="8">لا توجد بيانات بعد.</td></tr></tbody></table></div>
@@ -834,7 +834,7 @@ async function openStoredPilgrimImageEditor(p,kind){
   const resp=await fetch(signed,{cache:'no-store'}); if(!resp.ok)throw new Error('تعذر تحميل الصورة.');
   const blob=await resp.blob();
   const srcUrl=URL.createObjectURL(blob);
-  const modal=document.createElement('div'); modal.className='crop-modal'; modal.innerHTML='<div class="crop-card"><h3 style="margin:0 0 8px;color:#072b49">✂️ تعديل '+label+'</h3><p style="margin:0 0 12px;color:#687984;font-size:12px">اسحب الإطار وحدد الجزء المطلوب، ويمكنك تدوير الصورة ثم اعتماد التعديل.</p><div class="crop-stage" style="max-height:68vh"><img id="storedCropImage" style="display:block;max-width:100%;max-height:68vh;margin:auto"></div><div class="crop-controls"><button type="button" class="btn w" id="storedRotL">↶ تدوير يسار</button><button type="button" class="btn w" id="storedRotR">↷ تدوير يمين</button><button type="button" class="btn w" id="storedReset">إعادة ضبط</button><button type="button" class="btn p" id="storedApply">✓ اعتماد التعديل</button><button type="button" class="btn w" id="storedClose">إلغاء</button></div><div class="crop-help">الصورة الأصلية لا تُحذف؛ يُحفظ الإصدار المعدل كنسخة جديدة.</div></div>';
+  const modal=document.createElement('div'); modal.className='crop-modal'; modal.innerHTML='<div class="crop-card"><h3 style="margin:0 0 8px;color:#142638">✂️ تعديل '+label+'</h3><p style="margin:0 0 12px;color:#687984;font-size:12px">اسحب الإطار وحدد الجزء المطلوب، ويمكنك تدوير الصورة ثم اعتماد التعديل.</p><div class="crop-stage" style="max-height:68vh"><img id="storedCropImage" style="display:block;max-width:100%;max-height:68vh;margin:auto"></div><div class="crop-controls"><button type="button" class="btn w" id="storedRotL">↶ تدوير يسار</button><button type="button" class="btn w" id="storedRotR">↷ تدوير يمين</button><button type="button" class="btn w" id="storedReset">إعادة ضبط</button><button type="button" class="btn p" id="storedApply">✓ اعتماد التعديل</button><button type="button" class="btn w" id="storedClose">إلغاء</button></div><div class="crop-help">الصورة الأصلية لا تُحذف؛ يُحفظ الإصدار المعدل كنسخة جديدة.</div></div>';
   document.body.appendChild(modal);
   const image=modal.querySelector('#storedCropImage'); image.src=srcUrl; let cp=null;
   const close=()=>{cp?.destroy();cp=null;URL.revokeObjectURL(srcUrl);modal.remove();};
@@ -948,7 +948,7 @@ async function openExistingInstallmentSetup(bookingId){
  const guarantorName=(b.guarantor_name||''); const guarantorPhone=(b.guarantor_phone||''); const guarantorRelation=(b.guarantor_relation||'');
  const modal=document.createElement('div');
  modal.className='modal';
- modal.innerHTML='<div class="modal-card"><h3 style="margin-top:0;color:#072b49">💳 إنشاء نظام أقساط للمعتمر</h3>'+
+ modal.innerHTML='<div class="modal-card"><h3 style="margin-top:0;color:#142638">💳 إنشاء نظام أقساط للمعتمر</h3>'+
  '<div class="msg" style="background:#f8fafc"><b>'+esc(p?.full_name||b.full_name||'المعتمر')+'</b><br><small>'+esc(pr?.title||'الرحلة')+'</small></div>'+
  '<div class="cols"><div style="grid-column:1/-1"><label>إجمالي البرنامج الجديد *</label><input id="existingInstTotal" type="number" min="'+paid+'" step="0.01" value="'+oldTotal+'"><small style="display:block;color:#6b7788;margin-top:5px">يمكنك تعديل إجمالي البرنامج. يجب ألا يكون أقل من المدفوع فعليًا: '+money(paid)+'</small></div>'+
  '<div><label>المدفوع فعليًا *</label><input id="existingInstPaid" type="number" min="0" step="0.01" value="'+oldPaid+'"><small style="display:block;color:#6b7788;margin-top:5px">أدخل المدفوع الحقيقي الذي تريد اعتماده لهذا الحجز.</small></div><div><label>المتبقي</label><div id="existingInstRemaining" class="moneyBox">—</div><div><label>اسم الكفيل *</label><input id="existingInstGuarantorName" value="'+esc(guarantorName)+'" placeholder="اسم الكفيل"></div><div><label>هاتف الكفيل *</label><input id="existingInstGuarantorPhone" value="'+esc(guarantorPhone)+'" placeholder="رقم الهاتف"></div><div><label>صلة الكفيل</label><input id="existingInstGuarantorRelation" value="'+esc(guarantorRelation)+'" placeholder="أب، أخ، قريب..."></div></div><div><label>عدد الأقساط</label><select id="existingInstCount"><option value="1">قسط واحد</option><option value="2">قسطان</option><option value="3">3 أقساط</option><option value="4">4 أقساط</option><option value="5">5 أقساط</option><option value="6">6 أقساط</option><option value="12">12 قسطًا</option></select></div><div><label>تاريخ أول قسط *</label><input id="existingInstFirstDate" type="date"></div><div><label>القسط الشهري التقريبي</label><div id="existingInstMonthly" class="moneyBox">—</div></div></div>'+
@@ -1264,7 +1264,7 @@ function initFoodSubscriptions(){
     const modal=document.createElement('div');
     modal.className='crop-modal';
     modal.innerHTML='<div class="crop-card">'+
-      '<h3 style="margin:0 0 8px;color:#072b49">✂️ قص وتعديل صورة الجواز</h3>'+
+      '<h3 style="margin:0 0 8px;color:#142638">✂️ قص وتعديل صورة الجواز</h3>'+
       '<p style="margin:0 0 12px;color:#687984;font-size:12px">اسحب الإطار على صفحة البيانات كاملة. أبقِ سطرَي MRZ أسفل الجواز داخل الإطار.</p>'+
       '<div class="crop-stage" style="max-height:68vh"><img id="v111CropImage" style="display:block;max-width:100%;max-height:68vh;margin:auto"></div>'+
       '<div class="crop-controls">'+
@@ -1476,7 +1476,7 @@ function initFoodSubscriptions(){
     try{await loadCropper();}catch(e){return alert('تعذر تحميل أداة القص. تأكد من اتصال الإنترنت ثم حاول مرة أخرى.');}
     const modal=document.createElement('div'); modal.className='crop-modal';
     modal.innerHTML='<div class="crop-card">'+
-      '<h3 style="margin:0 0 8px;color:#072b49">✂️ قص وتعديل صورة المعتمر</h3>'+ 
+      '<h3 style="margin:0 0 8px;color:#142638">✂️ قص وتعديل صورة المعتمر</h3>'+ 
       '<p style="margin:0 0 12px;color:#687984;font-size:12px">اضبط الصورة بحيث يظهر وجه المعتمر بوضوح، ثم اضغط اعتماد القص.</p>'+ 
       '<div class="crop-stage" style="max-height:68vh"><img id="vPhotoCropImage" style="display:block;max-width:100%;max-height:68vh;margin:auto"></div>'+ 
       '<div class="crop-controls">'+
@@ -1693,7 +1693,7 @@ function initFoodSubscriptions(){
   }
 })();
 </script>
-<div data-qawafel-fallback style="display:none;position:fixed;inset:auto 12px 18px 12px;z-index:9999;background:#fff8e7;border:1px solid #d7b65f;border-radius:12px;padding:12px;text-align:center;font-family:Tahoma,Arial;color:#18384f;box-shadow:0 8px 30px #0002">تعذر تحميل مكونات النظام. حدّث الصفحة وحاول مرة أخرى.</div>
+<div data-qawafel-fallback style="display:none;position:fixed;inset:auto 12px 18px 12px;z-index:9999;background:#fff8e7;border:1px solid #d7b65f;border-radius:12px;padding:12px;text-align:center;font-family:Tahoma,Arial;color:#253746;box-shadow:0 8px 30px #0002">تعذر تحميل مكونات النظام. حدّث الصفحة وحاول مرة أخرى.</div>
 <script>setTimeout(function(){var a=document.getElementById('app'),f=document.querySelector('[data-qawafel-fallback]');if(a&&a.classList.contains('hide')&&f)f.style.display='block';},5000);</script>
 <script id="qawafel-audit-v169">
 (function(){
@@ -1880,7 +1880,7 @@ function initFoodSubscriptions(){
 .qw-row-btn{background:#25D366!important;color:#fff!important;border:0!important}
 .qw-wa-modal{position:fixed;inset:0;background:#0008;z-index:400000;display:flex;align-items:center;justify-content:center;padding:18px}
 .qw-wa-card{background:#fff;width:min(560px,96vw);border-radius:18px;padding:20px;box-shadow:0 20px 70px #0006;direction:rtl}
-.qw-wa-card h3{margin:0 0 8px;color:#072b49}.qw-wa-card small{color:#687984}
+.qw-wa-card h3{margin:0 0 8px;color:#142638}.qw-wa-card small{color:#687984}
 .qw-wa-card textarea{min-height:130px;margin-top:10px;resize:vertical}
 .qw-wa-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .qw-wa-status{margin-top:10px;padding:10px;border-radius:10px;display:none}
@@ -1929,7 +1929,7 @@ function initFoodSubscriptions(){
       const message=modal.querySelector('#qwWaText').value.trim();
       if(!message)return alert('اكتب نص الرسالة أولًا.');
       send.disabled=true; send.textContent='جارٍ الإرسال...';
-      status.style.display='block'; status.textContent='جاري الاتصال بواتساب...'; status.style.background='#f5f7f9';
+      status.style.display='block'; status.textContent='جاري الاتصال بواتساب...'; status.style.background='#F4F5F6';
       try{
         const realPilgrim=await resolvePilgrim(p);
         const {data,error}=await qwDb.functions.invoke('whatsapp-send',{body:{pilgrim_id:realPilgrim.id,message}});
