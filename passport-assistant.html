@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مساعد تسجيل المعتمرين | قوافل الحرمين</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+:root{--navy:#182B3F;--gold:#C9A16B;--bg:#F4F5F6;--line:#dce4e9}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Tahoma,Arial;color:var(--navy)}
+header{background:var(--navy);color:white;padding:18px 22px;border-bottom:3px solid var(--gold)}
+main{max-width:900px;margin:24px auto;padding:0 14px}.card{background:white;border:1px solid var(--line);border-radius:16px;padding:20px;margin:14px 0;box-shadow:0 6px 20px #182b3f0b}
+h2{font-size:18px;margin:0 0 14px}.muted{color:#647786;font-size:13px;line-height:1.8}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:block;font-size:13px;font-weight:bold;margin:9px 0 5px}
+input,select{width:100%;padding:11px;border:1px solid #cbd7df;border-radius:9px;font:inherit;background:white}
+button{border:0;border-radius:9px;padding:12px 18px;background:var(--navy);color:white;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}.gold{background:var(--gold);color:var(--navy)}.msg{padding:12px;border-radius:9px;background:#eef6f2;margin-top:12px;white-space:pre-wrap}.err{background:#fff0f0;color:#a22}
+.preview{max-width:100%;max-height:260px;display:none;margin-top:10px;border:1px solid var(--line);border-radius:8px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
+@media(max-width:620px){.grid{grid-template-columns:1fr}main{margin:12px auto}.card{padding:15px}}
+</style></head>
+<body>
+<header><b>قوافل الحرمين للحج والعمرة</b><div style="font-size:12px;margin-top:5px;color:#e7d2b3">مساعد قراءة الجواز وتسجيل المعتمر</div></header>
+<main>
+<div class="card">
+<h2>1. قراءة صورة الجواز</h2>
+<p class="muted">ارفع صورة واضحة لصفحة البيانات. ستُقرأ الصورة داخل المتصفح، ثم تظهر البيانات لتدقيقها يدويًا قبل التسجيل. لا يتم اعتماد أي حقل تلقائيًا دون مراجعتك.</p>
+<input id="passportFile" type="file" accept="image/*">
+<img id="preview" class="preview" alt="معاينة الجواز">
+<div class="actions"><button id="readBtn" class="gold">قراءة الجواز</button></div>
+<div id="ocrStatus" class="muted" aria-live="polite"></div>
+</div>
+<div class="card">
+<h2>2. تدقيق بيانات المعتمر</h2>
+<div class="grid">
+<div><label>الاسم العربي الكامل *</label><input id="full_name" autocomplete="off"></div>
+<div><label>الاسم الإنجليزي حسب الجواز</label><input id="english_name" autocomplete="off"></div>
+<div><label>رقم الجواز *</label><input id="passport_number" autocomplete="off"></div>
+<div><label>رقم الهاتف *</label><input id="phone" inputmode="tel"></div>
+<div><label>تاريخ الميلاد</label><input id="birth_date" type="date"></div>
+<div><label>تاريخ انتهاء الجواز</label><input id="passport_expiry" type="date"></div>
+<div><label>الجنس</label><select id="gender"><option value="">غير محدد</option><option value="male">ذكر</option><option value="female">أنثى</option></select></div>
+</div>
+<p class="muted">تاريخ الإصدار ومدينة الإصدار لا تُستنتج من منطقة MRZ؛ أدخلهما لاحقًا من صورة الجواز عند الحاجة.</p>
+</div>
+<div class="card">
+<h2>3. تفاصيل الحجز</h2>
+<div class="grid">
+<div><label>برنامج العمرة *</label><select id="program"><option value="">تحميل البرامج...</option></select></div>
+<div><label>المبلغ الكلي *</label><input id="total" type="number" min="1" step="1"></div>
+<div><label>المبلغ المدفوع</label><input id="paid" type="number" min="0" step="1" value="0"></div>
+</div>
+<div class="actions"><button id="createBtn" class="gold">مراجعة وإنشاء الحجز</button></div>
+<div id="result" aria-live="polite"></div>
+</div>
+</main>
+<script>
+const SUPABASE_URL='https://ymjkzvdjpuuxkcgkmbtc.supabase.co';
+const SUPABASE_KEY='sb_publishable_PIYJ3bv6D5gWl3nXyot3Qg__gZKtexJ';
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+let session=null, programs=[];
+function message(id,text,error=false){$(id).className='msg'+(error?' err':'');$(id).textContent=text;}
+async function init(){
+ const {data,error}=await db.auth.getSession();
+ if(error||!data.session){document.body.innerHTML='<main><div class="card"><h2>يلزم تسجيل الدخول</h2><p>افتح هذه الصفحة بعد تسجيل الدخول إلى منصة قوافل الحرمين.</p><a href="./internal.html">العودة إلى تسجيل الدخول</a></div></main>';return;}
+ session=data.session;
+ const {data:rows,error:e}=await db.functions.invoke('pilgrim-assistant',{body:{action:'programs'}});
+ if(e||!rows?.ok){$('program').innerHTML='<option value="">تعذر تحميل البرامج</option>';return;}
+ programs=rows.programs||[];
+ $('program').innerHTML='<option value="">اختر البرنامج</option>'+programs.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.title)+' — '+Number(p.price||0).toLocaleString('en-US')+' '+escapeHtml(p.currency||'')+'</option>').join('');
+ $('program').addEventListener('change',()=>{const p=programs.find(x=>x.id===$('program').value);if(p)$('total').value=p.price||'';});
+}
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function yymmdd(s){if(!/^\d{6}$/.test(s))return '';const yy=Number(s.slice(0,2)),mm=Number(s.slice(2,4)),dd=Number(s.slice(4,6));if(mm<1||mm>12||dd<1||dd>31)return '';const year=yy>=50?1900+yy:2000+yy;return year+'-'+String(mm).padStart(2,'0')+'-'+String(dd).padStart(2,'0');}
+function parseMRZ(raw){
+ const lines=raw.toUpperCase().split(/\n/).map(x=>x.replace(/[^A-Z0-9<]/g,'')).filter(x=>x.length>=25);
+ let name='',doc='',birth='',expiry='',sex='';
+ for(let i=0;i<lines.length;i++){
+  const l=lines[i];
+  if(l.startsWith('P<')&&l.length>=30){const part=l.slice(5).split('<<');if(part.length>1)name=(part[1]+' '+part[0].replace(/</g,' ')).replace(/</g,' ').replace(/\s+/g,' ').trim();}
+  if(l.length>=40&&/^[A-Z0-9<]{40,}$/.test(l)){
+   const m=l.match(/^([A-Z0-9<]{9})[0-9]([A-Z]{3})(\d{6})[0-9]([MF<])(\d{6})[0-9]/);
+   if(m){doc=m[1].replace(/</g,'');birth=yymmdd(m[3]);sex=m[4]==='M'?'male':m[4]==='F'?'female':'';expiry=yymmdd(m[5]);}
+  }
+ }
+ return {name,doc,birth,expiry,sex};
+}
+$('passportFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;$('preview').src=URL.createObjectURL(f);$('preview').style.display='block';});
+$('readBtn').onclick=async()=>{
+ const f=$('passportFile').files[0];if(!f){$('ocrStatus').textContent='اختر صورة الجواز أولًا.';return;}
+ $('readBtn').disabled=true;$('ocrStatus').textContent='جارٍ قراءة الصورة...';
+ try{
+  const {data}=await Tesseract.recognize(f,'eng',{logger:m=>{if(m.status==='recognizing text')$('ocrStatus').textContent='جارٍ تحليل الصورة: '+Math.round((m.progress||0)*100)+'%';}});
+  const parsed=parseMRZ(data.text||'');
+  if(parsed.name)$('english_name').value=parsed.name;
+  if(parsed.doc)$('passport_number').value=parsed.doc;
+  if(parsed.birth)$('birth_date').value=parsed.birth;
+  if(parsed.expiry)$('passport_expiry').value=parsed.expiry;
+  if(parsed.sex)$('gender').value=parsed.sex;
+  $('ocrStatus').textContent=(parsed.doc?'اكتملت قراءة بعض بيانات منطقة MRZ.':'لم تُقرأ منطقة MRZ بوضوح؛ أدخل البيانات يدويًا.')+'\nراجع كل حقل حرفًا حرفًا مع صورة الجواز.';
+ }catch(e){$('ocrStatus').textContent='تعذرت قراءة الصورة. أدخل البيانات يدويًا.';}
+ finally{$('readBtn').disabled=false;}
+};
+$('createBtn').onclick=async()=>{
+ const p=programs.find(x=>x.id===$('program').value);
+ const pilgrim={full_name:$('full_name').value.trim(),english_name:$('english_name').value.trim(),passport_number:$('passport_number').value.trim(),phone:$('phone').value.trim(),birth_date:$('birth_date').value||null,passport_expiry:$('passport_expiry').value||null,gender:$('gender').value||null};
+ const total=Number($('total').value),paid=Number($('paid').value||0);
+ if(!p||!pilgrim.full_name||!pilgrim.passport_number||!pilgrim.phone||!total||paid<0||paid>total){message('result','أكمل الحقول الإلزامية وتحقق من المبالغ والبرنامج.',true);return;}
+ const ok=confirm('تأكيد إنشاء الحجز؟\nالاسم: '+pilgrim.full_name+'\nالجواز: '+pilgrim.passport_number+'\nالبرنامج: '+p.title+'\nالإجمالي: '+total+'\nالمدفوع: '+paid+'\n\nلن يتم التسجيل إلا بعد موافقتك.');
+ if(!ok)return;
+ $('createBtn').disabled=true;
+ try{
+  const {data,error}=await db.functions.invoke('pilgrim-assistant',{body:{action:'create',pilgrim,booking:{program_id:p.id,total_amount:total,paid_amount:paid}}});
+  if(error)throw error;
+  if(!data?.ok)throw new Error(data?.error||'لم يتم تأكيد التسجيل.');
+  message('result','تم إنشاء السجل حسب استجابة المنصة.\n'+JSON.stringify(data.result||data,null,2));
+ }catch(e){message('result','لم يتم تأكيد إنشاء الحجز: '+(e.message||'خطأ في الاتصال'),true);}
+ finally{$('createBtn').disabled=false;}
+};
+init();
+</script></body></html>
