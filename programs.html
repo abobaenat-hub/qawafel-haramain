@@ -108,7 +108,7 @@ label{display:block;font-weight:800;font-size:13px;margin:14px 0 6px}input,selec
     const bar=document.createElement('div'); bar.id='qawafelGlobalAdminBar';
     bar.innerHTML=`<div class="qga-inner">
       <button type="button" class="qga-btn qga-menu" id="qgaMenu" aria-label="فتح قائمة الإدارة">☰</button>
-      <div class="qga-brand"><img class="qga-logo" src="./logo.png" alt="قوافل الحرمين"><div class="qga-brand-text"><b>قوافل الحرمين</b><small id="qgaPageTitle">${PAGE_TITLE}</small></div></div>
+      <div class="qga-brand"><img class="qga-logo" src="./logo-new.svg" alt="قوافل الحرمين"><div class="qga-brand-text"><b>قوافل الحرمين</b><small id="qgaPageTitle">${PAGE_TITLE}</small></div></div>
       <div class="qga-user"><div class="qga-avatar" id="qgaAvatar">ق</div><div class="qga-text"><div class="qga-name" id="qgaName">جاري التحميل...</div><div class="qga-role" id="qgaRole"></div></div></div>
       <div class="qga-actions">
         <a class="qga-btn qga-dashboard" id="qgaDashboard" href="./internal.html">⌂ لوحة الإدارة</a>
@@ -159,7 +159,7 @@ label{display:block;font-weight:800;font-size:13px;margin:14px 0 6px}input,selec
 </script>
 
 
-<header class="top"><div class="brand"><img src="./logo.png" alt="قوافل الحرمين"> <span>قوافل الحرمين<small>إدارة البرامج والرحلات</small></span></div><div style="display:flex;align-items:center;gap:8px"><a href="./internal.html" class="btn ghost" style="text-decoration:none">← لوحة الشركة</a><button id="logout" class="btn ghost hidden">تسجيل الخروج</button></div></header>
+<header class="top"><div class="brand"><img src="./logo-new.svg" alt="قوافل الحرمين"> <span>قوافل الحرمين<small>إدارة البرامج والرحلات</small></span></div><div style="display:flex;align-items:center;gap:8px"><a href="./internal.html" class="btn ghost" style="text-decoration:none">← لوحة الشركة</a><button id="logout" class="btn ghost hidden">تسجيل الخروج</button></div></header>
 <div id="loginView" class="wrap"><div class="login"><h1>دخول الإدارة</h1><p>هذه الصفحة مخصصة لفريق إدارة قوافل الحرمين.</p><div id="loginMsg"></div><label>البريد الإلكتروني</label><input id="email" type="email"><label>كلمة المرور</label><input id="password" type="password"><button id="loginBtn" class="btn primary" style="width:100%;margin-top:18px">دخول</button></div></div>
 
 <main id="adminView" class="wrap hidden">
@@ -537,7 +537,7 @@ function passportStickerData(p){
 }
 function passportStickerHtml(d){
  return `<article class="passport-sticker">
-   <div class="passport-sticker-head"><img src="./logo.png" alt="قوافل الحرمين"><div><b>قوافل الحرمين</b><small>للحج والعمرة</small></div></div>
+   <div class="passport-sticker-head"><img src="./logo-new.svg" alt="قوافل الحرمين"><div><b>قوافل الحرمين</b><small>للحج والعمرة</small></div></div>
    <div class="passport-sticker-main">
      <div class="passport-sticker-photo">${d.photo?`<img src="${esc(d.photo)}" alt="">`:'<span>صورة<br>المعتمر</span>'}</div>
      <div class="passport-sticker-name">${esc(d.name)}</div>
@@ -599,7 +599,7 @@ async function printTripPassportStickers(){
 function baggageStickerData(p){return {flight:activeTrip?.flight_number||'',name:p?.full_name||'',phone:p?.phone||'',departureAirport:activeTrip?.departure_airport||'',arrivalAirport:activeTrip?.arrival_airport||''};}
 function baggageStickerHtml(d){
  return `<article class="baggage-sticker">
-   <div class="bag-brandbar"><img src="./logo.png" alt=""><div><b>قوافل الحرمين</b><small>للحج والعمرة</small></div></div>
+   <div class="bag-brandbar"><img src="./logo-new.svg" alt=""><div><b>قوافل الحرمين</b><small>للحج والعمرة</small></div></div>
    <div class="bag-title">🏷️ بطاقة أمتعة</div>
    <div class="bag-flight"><span>رقم الرحلة</span><b>${esc(d.flight||'—')}</b></div>
    <div class="bag-label">اسم المعتمر</div>
@@ -732,7 +732,7 @@ function openTripReport(){
  const opsHtml=isAir
    ? `<div class="info-box"><div class="info-label">👤 المشرف</div><div class="info-value">${staffHtml(supervisor,supervisorPhoto)}</div></div><div class="info-box"><div class="info-label">✈️ نوع السفر</div><div class="info-value">طيران</div></div><div class="info-box"><div class="info-label">↩️ العودة</div><div class="info-value">${escReport(activeTrip.return_date||'غير محدد')}</div></div>`
    : `<div class="info-box"><div class="info-label">👤 المشرف</div><div class="info-value">${staffHtml(supervisor,supervisorPhoto)}</div></div><div class="info-box"><div class="info-label">👤 السائق الرئيسي</div><div class="info-value">${staffHtml(driver,driverPhoto)}</div></div><div class="info-box"><div class="info-label">👤 السائق المساعد</div><div class="info-value">${staffHtml(assistant,assistantPhoto)}</div></div><div class="info-box"><div class="info-label">🚌 رقم الباص</div><div class="info-value">${escReport(bus)}</div></div><div class="info-box"><div class="info-label">↩️ العودة</div><div class="info-value">${escReport(activeTrip.return_date||'غير محدد')}</div></div>`;
- const logo='logo.png';
+ const logo='logo-new.svg';
  const w=window.open('about:blank','_blank','width=900,height=1200');
  if(!w){alert('المتصفح منع نافذة الكشف. اسمح بالنوافذ المنبثقة ثم حاول مرة أخرى.');return;}
  w.document.open();
