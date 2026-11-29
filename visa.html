@@ -81,7 +81,7 @@
     const bar=document.createElement('div'); bar.id='qawafelGlobalAdminBar';
     bar.innerHTML=`<div class="qga-inner">
       <button type="button" class="qga-btn qga-menu" id="qgaMenu" aria-label="فتح قائمة الإدارة">☰</button>
-      <div class="qga-brand"><img class="qga-logo" src="./logo.png" alt="قوافل الحرمين"><div class="qga-brand-text"><b>قوافل الحرمين</b><small id="qgaPageTitle">${PAGE_TITLE}</small></div></div>
+      <div class="qga-brand"><img class="qga-logo" src="./logo-new.svg" alt="قوافل الحرمين"><div class="qga-brand-text"><b>قوافل الحرمين</b><small id="qgaPageTitle">${PAGE_TITLE}</small></div></div>
       <div class="qga-user"><div class="qga-avatar" id="qgaAvatar">ق</div><div class="qga-text"><div class="qga-name" id="qgaName">جاري التحميل...</div><div class="qga-role" id="qgaRole"></div></div></div>
       <div class="qga-actions">
         <a class="qga-btn qga-dashboard" id="qgaDashboard" href="./internal.html">⌂ لوحة الإدارة</a>
@@ -144,7 +144,7 @@
 })();
 </script>
 <div class="wrap">
- <div class="card"><div class="head"><img class="logo" src="logo.png"><div><h1>متابعة التأشيرات</h1><p>متابعة حالة تأشيرات المعتمرين وربطها مباشرة بملفاتهم داخل المنصة.</p></div></div></div>
+ <div class="card"><div class="head"><img class="logo" src="logo-new.svg"><div><h1>متابعة التأشيرات</h1><p>متابعة حالة تأشيرات المعتمرين وربطها مباشرة بملفاتهم داخل المنصة.</p></div></div></div>
  <div class="card"><div class="stats"><div class="stat active" data-filter="all" title="عرض جميع المعتمرين"><b id="total">0</b><span>إجمالي المعتمرين</span></div><div class="stat" data-filter="pending" title="عرض الجوازات التي لم تصدر تأشيرتها بعد"><b id="pending">0</b><span>بانتظار الإصدار</span></div><div class="stat" data-filter="issued" title="عرض التأشيرات الصادرة"><b id="issued">0</b><span>تم إصدارها</span></div><div class="stat" data-filter="rejected" title="عرض التأشيرات المرفوضة أو غير الصادرة"><b id="rejected">0</b><span>مرفوضة / غير صادرة</span></div></div><div id="filterLabel" class="muted" style="margin-top:10px">عرض جميع المعتمرين</div></div>
  <div class="card"><h3 style="margin-top:0">📩 ربط بريد التأشيرات</h3><div class="notice" style="background:#eef8ff;border-color:#c8e4f7;color:#23516b">البريد المعتمد: <b dir="ltr">business@qawafialharamainiq.com</b><br>عند وصول PDF التأشيرة من الوزارة، النظام يستلمه من Zoho ويبحث عن المعتمر ثم يحفظ PDF داخل ملفه تلقائيًا. المطابقة لا تعتمد على الاسم وحده إذا أمكن العثور على رقم الجواز.</div><div class="toolbar" style="margin-top:10px"><span id="zohoStatus" class="badge b-processing">جاري فحص الربط...</span><button class="btn primary" id="zohoSync">🔄 فحص البريد الآن</button><button class="btn" id="zohoCopyWebhook">نسخ رابط الربط</button></div><div id="zohoResult" class="muted" style="margin-top:8px"></div></div>
  <div class="card"><div class="toolbar"><input id="search" class="input" placeholder="بحث بالاسم أو رقم الجواز أو رمز الملف"><button class="btn primary" id="refresh">تحديث البيانات</button><a class="btn gold" href="https://visa.mofa.gov.sa/visaservices/searchvisa" target="_blank" rel="noopener">فتح موقع وزارة الخارجية</a></div><div class="notice" style="margin-top:12px">ℹ️ نعتمد للاستعلام: <b>القيمة الأولى = رقم الجواز</b>، <b>القيمة الثانية = الاسم الأول من الجواز</b>، والجنسية <b>العراق</b>. المنصة تجهّز هذه القيم لك، بينما يبقى رمز الصورة (CAPTCHA) يدويًا ولا يتم تجاوزه. بعد ظهور التأشيرة في موقع الوزارة: اضغط Ctrl+P ثم اختر حفظ كـ PDF، وبعدها ارجع واضغط «حفظ PDF» هنا لربط الملف بالمعتمر.</div></div>
