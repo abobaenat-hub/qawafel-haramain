@@ -5,12 +5,12 @@
 <title>استبانة رضا المعتمرين | قوافل الحرمين</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--navy:#0b3556;--gold:#c99a32;--bg:#f4f6f8;--line:#e0e7ec;--muted:#718390;--green:#18734e}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#18384f;font-family:Tahoma,Arial,sans-serif}
+:root{--navy:#182B3F;--gold:#C9A16B;--bg:#F4F5F6;--line:#e0e7ec;--muted:#718390;--green:#18734e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#253746;font-family:Tahoma,Arial,sans-serif}
 .wrap{max-width:720px;margin:auto;padding:22px 14px 45px}.head{background:var(--navy);color:#fff;border-radius:18px;padding:24px 20px;text-align:center;margin-bottom:14px;border-bottom:4px solid var(--gold)}
 .logo{width:66px;height:66px;background:#fff;border:2px solid var(--gold);border-radius:14px;object-fit:contain}.head h1{font-size:21px;margin:12px 0 5px}.head p{margin:0;color:#dce7ee;font-size:12px;line-height:1.8}
-.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:17px;margin-bottom:12px;box-shadow:0 4px 18px #0b35560d}.title{font-weight:900;color:var(--navy);font-size:14px;margin-bottom:12px}.hint{font-size:10px;color:var(--muted);line-height:1.7;margin:-6px 0 12px}
-label.q{display:block;font-size:12px;font-weight:900;margin:14px 0 7px}select,input,textarea{width:100%;border:1px solid #ccd8df;border-radius:10px;padding:11px;background:#fff;color:#18384f;font-family:inherit;font-size:12px}textarea{min-height:85px;resize:vertical}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:17px;margin-bottom:12px;box-shadow:0 4px 18px #182B3F0d}.title{font-weight:900;color:var(--navy);font-size:14px;margin-bottom:12px}.hint{font-size:10px;color:var(--muted);line-height:1.7;margin:-6px 0 12px}
+label.q{display:block;font-size:12px;font-weight:900;margin:14px 0 7px}select,input,textarea{width:100%;border:1px solid #ccd8df;border-radius:10px;padding:11px;background:#fff;color:#253746;font-family:inherit;font-size:12px}textarea{min-height:85px;resize:vertical}
 .rating{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.rating label{position:relative;margin:0}.rating input{position:absolute;opacity:0}.rating span{display:flex;align-items:center;justify-content:center;border:1px solid #d7e0e5;border-radius:9px;padding:10px 3px;font-size:11px;font-weight:900;cursor:pointer}.rating input:checked+span{background:var(--navy);color:#fff;border-color:var(--navy)}
 .choice{display:grid;grid-template-columns:1fr 1fr;gap:8px}.choice label{margin:0}.choice input{position:absolute;opacity:0}.choice span{display:block;text-align:center;padding:11px;border:1px solid #d7e0e5;border-radius:10px;font-size:11px;font-weight:900;cursor:pointer}.choice input:checked+span{background:#edf4f8;border-color:var(--navy);color:var(--navy)}
 .req{color:#b33;margin-right:3px}.hide{display:none!important}.submit{width:100%;border:0;border-radius:11px;background:var(--navy);color:#fff;padding:13px;font-weight:900;cursor:pointer}.submit:disabled{opacity:.6}.success{text-align:center;padding:35px 18px}.success .check{font-size:42px}.success h2{color:var(--navy);margin:10px 0}.success p{font-size:12px;line-height:1.9;color:var(--muted)}
