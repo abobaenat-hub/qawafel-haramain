@@ -1,0 +1,7 @@
+V287 — Qawafil Alharamain visual identity refresh
+
+- Standardized core navy, gold, neutral background, and text color tokens across public pages, admin modules, financial screens, agent portals, media center, reports, and print views.
+- Updated the installed app manifest theme and background colors to the new navy identity.
+- Replaced the app icon with a compact geometric Kaaba mark using the new navy and gold palette.
+- Kept page behavior, data flows, permissions, and business logic unchanged.
+- Logo image asset replacement remains a separate binary asset step; do not consider the brand migration complete until logo.png and all dependent exports are replaced and verified.
