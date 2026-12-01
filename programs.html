@@ -564,14 +564,13 @@ function certificateGender(p){
 function tripCertificateHtml(p){
  const female=certificateGender(p)==='أنثى';
  const tripDate=certificateDate(activeTrip?.departure_date);
- const honorific=female?'السيدة':'السيد';
- const recipient=female?'المعتمرة الكريمة':'المعتمر الكريم';
+ const recipient=female?'السيدة الكريمة':'السيد الكريم';
  return `<article class="certificate"><div class="cert-border top"></div><div class="cert-border bottom"></div><div class="cert-content">
  <img class="cert-logo" src="./logo-new.svg" alt="قوافل الحرمين">
  <div class="cert-company">قوافل الحرمين للحج والعمرة</div><div class="cert-heading">شهادة تقدير</div>
  <div class="cert-intro">تتشرف شركة قوافل الحرمين للحج والعمرة بمنح هذه الشهادة إلى</div>
  <div class="cert-name">${esc(p.full_name||'—')}</div>
- <div class="cert-body">${honorific} الكريم، ${recipient}<br>تقديراً لثقتكم واختياركم قوافل الحرمين في رحلتكم الإيمانية،<br>ونسأل الله أن يتقبل نسككم ويجعل رحلتكم عامرةً بالقبول والطمأنينة.</div>
+ <div class="cert-body">${recipient}<br>تقديراً لثقتكم واختياركم قوافل الحرمين في رحلتكم الإيمانية،<br>ونسأل الله أن يتقبل نسككم ويجعل رحلتكم عامرةً بالقبول والطمأنينة.</div>
  <div class="cert-date">تاريخ الرحلة: ${esc(tripDate)}</div><div class="cert-footer">مع خالص التقدير والدعاء بقبول العمل</div>
  </div></article>`;
 }
