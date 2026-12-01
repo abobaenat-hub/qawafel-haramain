@@ -598,7 +598,7 @@ function tripCertificateHtml(p){
   <div class="cert-photo-wrap">${photo?'<img class="cert-photo" src="'+esc(photo)+'" alt="صورة المعتمر">':'<div class="cert-photo-empty">صورة<br>المعتمر</div>'}</div>
   <div class="cert-main-copy">
    <div class="cert-name-plaque"><div class="cert-name">${esc(p.full_name||'—')}</div></div>
-   <div class="cert-body">تقديراً ${participation} في رحلة العمرة المباركة،<br>${performance} مناسك العمرة وزيارته للبقاع المقدسة.</div>
+   <div class="cert-body">تقديراً ${participation} في رحلة العمرة المباركة،<br>${performance} مناسك العمرة وزيار${female?'تها':'ته'} للبقاع المقدسة.</div>
   </div>
  </section>
  <div class="cert-divider">❧</div>
