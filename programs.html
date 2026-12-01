@@ -235,6 +235,9 @@ label{display:block;font-weight:800;font-size:13px;margin:14px 0 6px}input,selec
         <button type="button" class="trip-full-action" onclick="document.getElementById('printBadgesTrip').click()">
           <b>🪪 طباعة الباجات</b><span>طباعة باجات معتمري الرحلة.</span>
         </button>
+        <button type="button" class="trip-full-action" onclick="document.getElementById('printTripCertificates').click()">
+          <b>🏅 طباعة الشهادات</b><span>إصدار شهادة لكل معتمر في هذه الرحلة.</span>
+        </button>
         <button type="button" class="trip-full-action" onclick="document.getElementById('passportStickersTrip').click()">
           <b>🏷️ ستيكر الجواز</b><span>طباعة ملصقات الجوازات.</span>
         </button>
@@ -255,6 +258,7 @@ label{display:block;font-weight:800;font-size:13px;margin:14px 0 6px}input,selec
         <div class="trip-tools">
           <a id="tripManageLink" class="btn primary" href="#">👥 إدارة المعتمرين</a><button id="tripEditBtn" class="btn ghost" type="button">✏️ تعديل الرحلة</button><a id="tripFinanceLink" class="btn ghost" href="./financial.html?v=114">💰 مالية الرحلة</a>
           <button id="printBadgesTrip" class="btn gold" type="button">🪪 طباعة الباجات</button>
+          <button id="printTripCertificates" class="btn gold" type="button">🏅 طباعة الشهادات</button>
           <button id="passportStickersTrip" class="btn ghost" type="button">🏷️ ستيكر الجواز</button>
           <button id="zamzamStickersTrip" class="btn ghost" type="button">💧 ستيكر زمزم</button>
           <button id="baggageStickersTrip" class="btn gold" type="button">🧳 ستيكر الحقيبة</button>
@@ -526,7 +530,49 @@ async function printTripBadges(){
  await openBadgePrintWindow(cards,'باجات — '+(activeTrip.title||'قوافل الحرمين'));
 }
 
+function certificatePrintCss(){return `
+*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;font-family:Tahoma,Arial,sans-serif;color:#182B3F}
+@page{size:A4 landscape;margin:0}
+.certificate{width:297mm;height:210mm;position:relative;overflow:hidden;background:#fff;display:flex;align-items:center;justify-content:center;padding:22mm 24mm;page-break-after:always;break-after:page}
+.certificate:last-child{page-break-after:auto;break-after:auto}
+.cert-frame{position:absolute;inset:10mm;border:1.2mm solid #C9A16B;pointer-events:none}
+.cert-frame:before{content:"";position:absolute;inset:2.5mm;border:.35mm solid #d9c19d}
+.cert-rule{position:absolute;left:18mm;right:18mm;height:.35mm;background:linear-gradient(90deg,transparent,#C9A16B,transparent)}
+.cert-rule.top{top:25mm}.cert-rule.bottom{bottom:25mm}
+.cert-content{position:relative;z-index:2;width:100%;text-align:center;display:flex;flex-direction:column;align-items:center}
+.cert-logo{width:48mm;height:19mm;object-fit:contain;margin-bottom:3mm}
+.cert-company{font-size:4mm;color:#8b6b25;font-weight:800}
+.cert-heading{font-size:13mm;font-weight:900;margin:5mm 0 4mm;color:#182B3F}
+.cert-intro{font-size:5mm;line-height:1.8;color:#526575}
+.cert-name{font-size:10mm;font-weight:900;color:#182B3F;margin:4mm 0 3mm;padding:2mm 10mm;border-bottom:.6mm solid #C9A16B;min-width:110mm}
+.cert-body{font-size:4.4mm;line-height:1.9;color:#526575;max-width:220mm}
+.cert-date{font-size:5mm;font-weight:900;color:#8b6b25;margin-top:5mm}
+.cert-footer{font-size:3.4mm;color:#718390;margin-top:7mm}
+@media print{html,body{width:297mm;height:auto;background:#fff}.certificate{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+`;}
+function tripCertificateHtml(p){
+ const tripDate=activeTrip?.departure_date||'غير محدد';
+ return `<article class="certificate"><div class="cert-frame"></div><div class="cert-rule top"></div><div class="cert-rule bottom"></div><div class="cert-content">
+ <img class="cert-logo" src="./logo-new.svg" alt="قوافل الحرمين">
+ <div class="cert-company">قوافل الحرمين للحج والعمرة</div><div class="cert-heading">شهادة تقدير</div>
+ <div class="cert-intro">تتشرف شركة قوافل الحرمين للحج والعمرة بمنح هذه الشهادة إلى</div>
+ <div class="cert-name">${esc(p.full_name||'—')}</div>
+ <div class="cert-body">تقديراً لثقتكم واختياركم قوافل الحرمين في رحلتكم الإيمانية،<br>ونسأل الله أن يتقبل نسككم ويجعل رحلتكم عامرةً بالقبول والطمأنينة.</div>
+ <div class="cert-date">تاريخ الرحلة: ${esc(tripDate)}</div><div class="cert-footer">مع خالص التقدير والدعاء بقبول العمل</div>
+ </div></article>`;
+}
+async function printTripCertificates(){
+ const list=allProgramPilgrims||[];
+ if(!activeTrip||!list.length)return alert('لا يوجد معتمرون في هذه الرحلة.');
+ const w=window.open('about:blank','_blank');if(!w)return alert('المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة للمنصة.');
+ w.document.open();w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>شهادات — '+esc(activeTrip.title||'الرحلة')+'</title><style>'+certificatePrintCss()+'</style></head><body></body></html>');w.document.close();
+ w.document.body.innerHTML=list.map(tripCertificateHtml).join('');
+ await waitBadgeImages(w);setTimeout(()=>{w.focus();w.print()},700);
+}
+
+
 $('printBadgesTrip')?.addEventListener('click',printTripBadges);
+$('printTripCertificates')?.addEventListener('click',printTripCertificates);
 $('passportStickersTrip')?.addEventListener('click',printTripPassportStickers);
 $('zamzamStickersTrip')?.addEventListener('click',printTripZamzamStickers);
 $('baggageStickersTrip')?.addEventListener('click',printTripBaggageStickers);
