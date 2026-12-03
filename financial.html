@@ -1034,7 +1034,7 @@ async function manageBookingPayments(id){
  const p=rows[n-1];
  const amount=prompt('المبلغ المسجل: '+fmt(p.amount)+' '+(p.currency||'IQD')+'\nأدخل المبلغ الصحيح: ',String(p.amount));
  if(amount===null)return;
- const next=Number(amount);if(!Number.isFinite(next)||next<=0)return alert('أدخل مبلغاً صحيحاً أكبر من صفر.');
+ const next=Number(amount);if(!Number.isFinite(next)||next<0)return alert('أدخل مبلغاً صحيحاً ولا تستخدم قيمة سالبة.');
  if(next===Number(p.amount))return alert('المبلغ الجديد مطابق للمبلغ المسجل.');
  const reason=prompt('اذكر سبب تصحيح مبلغ القبض (إلزامي):');
  if(reason===null)return;
