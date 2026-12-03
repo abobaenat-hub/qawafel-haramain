@@ -880,8 +880,14 @@ function expenseRowsForProgram(programId){
   const allocs=txProgramAllocations(x);
   if(programId){
    const a=allocs.find(r=>r.program_id===programId);
-   if(!a)return;
-   manual.push({...x,_source:'النظام المالي',_allocated:true,_allocation_program_id:programId,amount:Number(a.allocated_amount||0),amount_iqd:x.currency==='IQD'?Number(a.allocated_amount||0):null,program_id:programId});
+   if(a){
+    manual.push({...x,_source:'النظام المالي',_allocated:true,_allocation_program_id:programId,amount:Number(a.allocated_amount||0),amount_iqd:x.currency==='IQD'?Number(a.allocated_amount||0):null,program_id:programId});
+    return;
+   }
+   // Directly linked trip expenses do not require a shared-allocation row.
+   if(x.program_id===programId){
+    manual.push({...x,_source:'النظام المالي',_allocated:false,_allocation_program_id:null,program_id:programId});
+   }
   }else{
    manual.push({...x,_source:'النظام المالي',_allocated:allocs.length>1,_programNames:programNamesForTx(x)});
   }
