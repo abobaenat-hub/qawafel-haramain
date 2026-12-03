@@ -1045,7 +1045,7 @@ async function manageBookingPayments(id){
  await loadAll();
  alert('تم تصحيح مبلغ القبض بنجاح.\nالمبلغ السابق: '+fmt(p.amount)+'\nالمبلغ الجديد: '+fmt(next)+'\nالمتبقي الجديد: '+fmt(upd.data?.booking_remaining||0));
 }
-async function payBooking(id){const b=BOOK.find(x=>x.id===id);if(!b)return;const rem=Math.max(0,Number(b.total_amount||0)-bookingPaid(id));const amount=prompt('المتبقي: '+fmt(rem)+'\nأدخل المبلغ المقبوض فعليًا:');if(amount===null)return;const n=Number(amount);if(!n||n<=0||n>rem){alert('المبلغ غير صحيح.');return}const r=await db.from('payments').insert({booking_id:id,amount:n,currency:'IQD',payment_method:'cash',payment_date:new Date().toISOString()});if(r.error){alert(r.error.message);return}await loadAll();alert('تم تسجيل القبض وإضافته لصندوق الوارد.')}
+async function payBooking(id){const b=BOOK.find(x=>x.id===id);if(!b)return;const program=PROGRAMS.find(x=>x.id===b.program_id);const currency=program?.currency||'USD';const rem=Math.max(0,Number(b.total_amount||0)-bookingPaid(id));const amount=prompt('المتبقي: '+fmt(rem)+' '+currency+'\nأدخل المبلغ المقبوض فعليًا ('+currency+'):');if(amount===null)return;const n=Number(amount);if(!n||n<=0||n>rem){alert('المبلغ غير صحيح.');return}const r=await db.from('payments').insert({booking_id:id,amount:n,currency,payment_method:'cash',payment_date:new Date().toISOString()});if(r.error){alert(r.error.message);return}await loadAll();alert('تم تسجيل القبض وإضافته لصندوق الوارد بعملة البرنامج ('+currency+').')}
 async function addManual(direction){
  const pre=direction==='in'?'in':'out',amount=Number($(pre+'Amount').value);
  if(!amount||amount<=0){alert('أدخل مبلغًا صحيحًا');return}
