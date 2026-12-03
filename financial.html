@@ -1301,9 +1301,8 @@ async function loadCustomerInvoices(){
  box.innerHTML='<tr><td colspan="10" style="text-align:center;padding:20px">جاري تحميل المستحقات...</td></tr>';
  const r=await db.from('customer_invoices').select('*,suppliers(name)').order('issued_at',{ascending:false});
  if(r.error){box.innerHTML='<tr><td colspan="10" class="out">تعذر تحميل الفواتير: '+esc(r.error.message)+'</td></tr>';return}
- const reviewRows=(r.data||[]).filter(x=>String(x.issued_at||'')<FINANCIAL_CUTOFF&&x.buyer_type==='customer'&&x.source_type==='customer_invoice');
  const rows=(r.data||[]).filter(x=>String(x.issued_at||'')>=FINANCIAL_CUTOFF);
- const displayRows=[...reviewRows,...rows];
+ const displayRows=rows;
  const totalsByCur={};
  rows.forEach(x=>{
    if(x.status==='cancelled')return;
@@ -1315,7 +1314,7 @@ async function loadCustomerInvoices(){
  const currencyCards=Object.entries(totalsByCur).map(([cur,v])=>
    '<div class="kpi" style="background:#fff;color:var(--text);border:1px solid var(--line)"><small>إجمالي المتبقي — '+(currencyLabels[cur]||cur)+'</small><b>'+fmt(v.remaining)+' '+(currencyLabels[cur]||cur)+'</b><span class="muted">المدفوع: '+fmt(v.paid)+' '+(currencyLabels[cur]||cur)+' — الإجمالي: '+fmt(v.amount)+' '+(currencyLabels[cur]||cur)+'</span></div>'
  ).join('');
- sum.innerHTML=(reviewRows.length?'<div class="msg" style="background:#fff9e9;border:1px solid #ead9a7">توجد '+reviewRows.length+' فاتورة قديمة بحاجة لتحديد الرحلة قبل ضمها للحسابات الجديدة.</div>':'')+currencyCards+
+ sum.innerHTML=currencyCards+
  '<div class="kpi" style="background:#fff;color:var(--text);border:1px solid var(--line)"><small>فواتير مسددة</small><b>'+rows.filter(x=>x.status==='paid').length+'</b></div>'+
  '<div class="kpi" style="background:#fff;color:var(--text);border:1px solid var(--line)"><small>عدد الفواتير</small><b>'+rows.length+'</b></div>';
  box.innerHTML=displayRows.map(x=>{
