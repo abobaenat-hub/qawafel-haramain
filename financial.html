@@ -846,7 +846,7 @@ function renderTripFocus(){
  const pilgrimPayments=PAY.filter(x=>bookingIds.has(x.booking_id));
 
  const incomeRowsForSummary=[...directIncome,...pilgrimPayments];
- const salesRows=tripBookings.map(b=>({amount:Number(b.total_amount||0),currency:p.currency||'USD'}));
+ const salesRows=[...tripBookings.map(b=>({amount:Number(b.total_amount||0),currency:p.currency||'USD'})),...directIncome];
  const receivableRows=[];
  tripBookings.forEach(b=>{
   const paid=pilgrimPayments.filter(x=>x.booking_id===b.id).reduce((n,x)=>n+Number(x.amount||0),0);
@@ -863,7 +863,7 @@ function renderTripFocus(){
  const incomeText=directIncome.length?moneyByCurrency(directIncome):'0';
 
  $('tripFocusSummary').innerHTML=
-   '<div class="kpi"><small>🧾 إجمالي قيمة الحجوزات (المبيعات)</small><b>'+salesByCurrency+'</b><span class="muted">'+tripBookings.length+' حجزاً مسجلاً، سواء دُفع أم لم يُدفع</span></div>'+
+   '<div class="kpi"><small>🧾 إجمالي المبيعات والوارد الآخر</small><b>'+salesByCurrency+'</b><span class="muted">'+tripBookings.length+' حجزاً مسجلاً + الوارد المالي المباشر للرحلة</span></div>'+
    '<div class="kpi"><small>💵 المقبوض من المعتمرين</small><b>'+collectedByCurrency+'</b><span class="muted">مجموع الدفعات التي استلمتها الشركة فعلياً</span></div>'+
    '<div class="kpi"><small>📌 المتبقي بذمم المعتمرين</small><b>'+receivableByCurrency+'</b><span class="muted">'+receivableRows.length+' حجزاً عليه متبقي</span></div>'+
    '<div class="kpi"><small>🟢 إجمالي الوارد الفعلي</small><b>'+incomeByCurrency+'</b><span class="muted">قبض المعتمرين + الوارد المباشر، دون تكرار</span></div>'+
