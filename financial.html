@@ -655,7 +655,8 @@ function fillPrograms(){
  ['inProgram','outProgram','pilgrimProgramFilter'].forEach(id=>{
   const el=$(id);if(!el)return;
   const cur=el.value,first=id==='pilgrimProgramFilter'?'<option value="">كل الرحلات</option>':'<option value="">بدون رحلة</option>';
-  const activePrograms=PROGS.filter(p=>!p.departure_date||p.departure_date>=FINANCIAL_CUTOFF);\n  el.innerHTML=first+activePrograms.map(p=>'<option value="'+p.id+'">'+esc(p.title)+' — '+(p.departure_date||'')+'</option>').join('');
+  const activePrograms=PROGS.filter(p=>!p.departure_date||p.departure_date>=FINANCIAL_CUTOFF);
+  el.innerHTML=first+activePrograms.map(p=>'<option value="'+p.id+'">'+esc(p.title)+' — '+(p.departure_date||'')+'</option>').join('');
   el.value=cur;
  });
  renderSharedTripChoices();
@@ -678,7 +679,8 @@ function programNamesForTx(x){
 function renderSharedTripChoices(){
  const el=$('outSharedPrograms');if(!el)return;
  const selected=new Set([...el.querySelectorAll('input[type="checkbox"]:checked')].map(o=>o.value));
- const activePrograms=PROGS.filter(p=>!p.departure_date||p.departure_date>=FINANCIAL_CUTOFF);\n el.innerHTML=activePrograms.map(p=>'<label style="display:flex;align-items:center;gap:9px;padding:10px 12px;background:#fff;border:1px solid #d5e0e6;border-radius:10px;cursor:pointer;transition:.15s"><input type="checkbox" value="'+p.id+'" '+(selected.has(p.id)?'checked':'')+' onchange="renderSharedAllocationEditor()" style="width:18px;height:18px;accent-color:#176644"><span><b>'+esc(p.title)+'</b><br><small class="muted">'+esc(p.departure_date||'')+'</small></span></label>').join('')||'<div class="muted">لا توجد رحلات متاحة.</div>';
+ const activePrograms=PROGS.filter(p=>!p.departure_date||p.departure_date>=FINANCIAL_CUTOFF);
+ el.innerHTML=activePrograms.map(p=>'<label style="display:flex;align-items:center;gap:9px;padding:10px 12px;background:#fff;border:1px solid #d5e0e6;border-radius:10px;cursor:pointer;transition:.15s"><input type="checkbox" value="'+p.id+'" '+(selected.has(p.id)?'checked':'')+' onchange="renderSharedAllocationEditor()" style="width:18px;height:18px;accent-color:#176644"><span><b>'+esc(p.title)+'</b><br><small class="muted">'+esc(p.departure_date||'')+'</small></span></label>').join('')||'<div class="muted">لا توجد رحلات متاحة.</div>';
  renderSharedAllocationEditor();
 }
 function syncTripExpenseMode(){
