@@ -351,7 +351,7 @@ async function saveWalletTx(){
 </section>
 <section id="tripFocusPanel" class="hidden" style="margin:14px 0">
 <div class="panel" style="border:2px solid var(--gold);background:linear-gradient(180deg,#fffdf7,#fff)">
-<div class="sectionTitle"><div><h2 id="tripFocusTitle">💰 ملخص مالية الرحلة</h2><span id="tripFocusSub" class="muted">هذا المربع يعرض ملخص الرحلة المختارة فقط: ما دخل فعليًا، وما صُرف فعليًا، وصافي الحركة.</span></div><div style="display:flex;gap:7px"><a class="btn" href="./programs.html" style="text-decoration:none">← الرحلات</a><button class="btn primary" type="button" onclick="renderTripFocus()">↻ تحديث</button></div></div>
+<div class="sectionTitle"><div><h2 id="tripFocusTitle">💰 ملخص مالية الرحلة</h2><span id="tripFocusSub" class="muted">هذا المربع يعرض ملخص الرحلة المختارة فقط: ما دخل فعليًا، وما صُرف فعليًا، وصافي الحركة.</span></div><div style="display:flex;gap:7px"><a class="btn" href="./programs.html" style="text-decoration:none">← الرحلات</a><button class="btn primary" type="button" onclick="renderTripFocus()">↻ تحديث</button><button class="btn green" type="button" onclick="printTripFinancialReport()">🖨️ طباعة تقرير الرحلة</button></div></div>
 <div class="msg" style="margin:10px 0;background:#fffaf0;border:1px solid #ead9a7">
 <b>📌 توضيح:</b> عند اختيار رحلة من شاشة الرحلات، يظهر هنا ملخصها المالي تلقائيًا. <b>الوارد</b> يشمل المقبوضات الفعلية المرتبطة بالرحلة، و<b>الصرف</b> يشمل المصروفات المرتبطة بها من الإدارة المالية وخزائن الموردين. <b>الصافي = إجمالي الوارد − إجمالي الصرف.</b> هذا المربع للعرض والمتابعة فقط ولا ينشئ حركة مالية جديدة.
 </div>
@@ -883,6 +883,32 @@ function renderTripFocus(){
    const isIn=x._movement!=='صرف';
    return '<tr><td>'+fmtDate(d)+'</td><td class="'+(isIn?'in':'out')+'">'+(isIn?'🟢 ':'🔴 ')+esc(x._movement)+'</td><td>'+esc(x.description||x.notes||'—')+'</td><td>'+esc(x._party||'—')+'</td><td>'+fmt(x.amount)+' '+esc(x.currency||'IQD')+'</td><td><span class="pill">'+esc(x._source)+'</span></td><td>'+fmt(x._iqd)+' د.ع</td></tr>';
  }).join('')||'<tr><td colspan="7" style="text-align:center;padding:20px">لا توجد واردات أو صرفيات مرتبطة بهذه الرحلة حاليًا.</td></tr>';
+}
+function printTripFinancialReport(){
+ if(!FOCUS_PROGRAM_ID){alert('اختر رحلة أولاً من شاشة الرحلات.');return}
+ const p=PROGS.find(x=>x.id===FOCUS_PROGRAM_ID);if(!p){alert('لم يتم العثور على الرحلة.');return}
+ const expenses=expenseRowsForProgram(FOCUS_PROGRAM_ID);
+ const directIncome=TX.filter(x=>x.direction==='in'&&x.program_id===FOCUS_PROGRAM_ID&&x.source_type!=='payment');
+ const tripBookings=BOOK.filter(b=>b.program_id===FOCUS_PROGRAM_ID);
+ const bookingIds=new Set(tripBookings.map(b=>b.id));
+ const pilgrimPayments=PAY.filter(x=>bookingIds.has(x.booking_id));
+ const incomeRows=[...directIncome.map(x=>({...x,_movement:'وارد مباشر',_party:x.party_name||'—',_date:x.transaction_date,_desc:x.description||x.notes||'—',_source:'الإدارة المالية'})),...pilgrimPayments.map(x=>({...x,_movement:'قبض معتمر',_party:BOOK.find(b=>b.id===x.booking_id)?.full_name||'—',_date:x.payment_date||x.transaction_date,_desc:x.notes||'دفعة معتمر',_source:'سداد المعتمرين'}))];
+ const rows=[...incomeRows,...expenses.map(x=>({...x,_movement:'صرف',_party:x.party_name||'—',_date:x.transaction_date,_desc:x.description||x.notes||'—'}))].sort((a,b)=>new Date(a._date)-new Date(b._date));
+ const receivables=[];tripBookings.forEach(b=>{const paid=pilgrimPayments.filter(x=>x.booking_id===b.id).reduce((n,x)=>n+Number(x.amount||0),0);const due=Math.max(0,Number(b.total_amount||0)-paid);if(due)receivables.push({amount:due,currency:p.currency||'USD'});});
+ const sales=moneyByCurrency([...tripBookings.map(b=>({amount:Number(b.total_amount||0),currency:p.currency||'USD'})),...directIncome]);
+ const collected=moneyByCurrency(pilgrimPayments);
+ const receivable=moneyByCurrency(receivables);
+ const income=moneyByCurrency([...directIncome,...pilgrimPayments]);
+ const expense=moneyByCurrency(expenses);
+ const net=netByCurrency([...directIncome,...pilgrimPayments],expenses);
+ const projected=netByCurrency([...directIncome,...pilgrimPayments,...receivables],expenses);
+ const bodyRows=rows.map(x=>'<tr><td>'+esc(fmtDate(x._date)||'—')+'</td><td>'+esc(x._movement)+'</td><td>'+esc(x._desc)+'</td><td>'+esc(x._party)+'</td><td>'+fmt(x.amount)+' '+esc(x.currency||'IQD')+'</td><td>'+esc(x._source||'—')+'</td></tr>').join('');
+ const w=window.open('','_blank');if(!w){alert('اسمح بالنوافذ المنبثقة حتى تتمكن من طباعة التقرير.');return}
+ w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>التقرير المالي للرحلة</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#17202a;margin:24px}h1,h2{text-align:center;margin:8px 0} .meta{text-align:center;color:#555;margin:10px 0 22px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}.card{border:1px solid #bbb;padding:10px;border-radius:6px}.card b{display:block;margin-top:7px;font-size:17px}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}th,td{border:1px solid #bbb;padding:7px;text-align:right}th{background:#eee}.note{font-size:11px;color:#555;margin-top:12px}@media print{body{margin:12mm}.no-print{display:none}}</style></head><body>');
+ w.document.write('<h1>التقرير المالي للرحلة</h1><div class="meta"><b>'+esc(p.title||'—')+'</b><br>تاريخ الرحلة: '+esc(p.departure_date||'—')+' | نوع الرحلة: '+esc(p.travel_type||'—')+' | عدد الحجوزات: '+tripBookings.length+'</div>');
+ w.document.write('<div class="cards"><div class="card">إجمالي المبيعات والوارد الآخر<b>'+sales+'</b></div><div class="card">المقبوض من المعتمرين<b>'+collected+'</b></div><div class="card">المتبقي بذمم المعتمرين<b>'+receivable+'</b></div><div class="card">إجمالي الوارد الفعلي<b>'+income+'</b></div><div class="card">إجمالي الصرف الفعلي<b>'+expense+'</b></div><div class="card">الصافي النقدي الحالي<b>'+net+'</b></div><div class="card">الصافي المتوقع بعد تحصيل الذمم<b>'+projected+'</b></div><div class="card">الوارد المالي المباشر<b>'+moneyByCurrency(directIncome)+'</b></div></div>');
+ w.document.write('<h2>تفاصيل الوارد والصرفيات</h2><table><thead><tr><th>التاريخ</th><th>نوع الحركة</th><th>البيان</th><th>الطرف</th><th>المبلغ</th><th>المصدر</th></tr></thead><tbody>'+(bodyRows||'<tr><td colspan="6">لا توجد حركات مالية</td></tr>')+'</tbody></table><div class="note">ملاحظة: إجمالي المبيعات يشمل قيمة جميع الحجوزات المسجلة سواء دُفعت أم لم تُدفع، مضافاً إليها الوارد المالي المباشر. إجمالي الوارد الفعلي يشمل المقبوض من المعتمرين والوارد المباشر دون تكرار. الصافي المتوقع تقديري بعد تحصيل الذمم وليس ربحاً محققاً.</div><div class="no-print" style="text-align:center;margin-top:20px"><button onclick="window.print()">طباعة التقرير</button></div></body></html>');
+ w.document.close();
 }
 function expenseRowsForProgram(programId){
  const manual=[];
