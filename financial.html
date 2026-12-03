@@ -367,7 +367,7 @@ async function saveWalletTx(){
 <div class="tab" onclick="showTab('ledger',this)">📒 كل الحركات</div><div class="tab" onclick="showTab('report',this)">📈 التقرير المالي</div><div class="tab" onclick="showTab('settlement',this)">⏳ تصفية الرحلات المكتملة</div><div class="tab" onclick="showTab('receivables',this)">🧾 الفواتير</div>
 </div>
 
-<div class="tabs"><div class="tab" onclick="showTab('suppliers',this)">🏢 الموردون والخزائن</div><div class="tab" onclick="showTab('installments',this);loadInstallmentCustomers()">💳 جماعة الأقساط</div><div class="tab" onclick="showTab('debts',this);loadDebtors()">📌 الذمم المستحقة</div></div><section id="installments" class="hidden">
+<div class="tabs"><div class="tab" onclick="showTab('suppliers',this)">🏢 الموردون والخزائن</div><div class="tab" onclick="showTab('installments',this);loadInstallmentCustomers()">💳 جماعة الأقساط</div><div class="tab" onclick="showTab('debts',this);loadDebtors()">📌 الذمم المستحقة</div><div class="tab" onclick="showTab('archive',this);loadFinancialArchive()">🗄️ الأرشيف المالي</div></div><section id="installments" class="hidden">
 <div class="panel">
  <div class="sectionTitle"><h2>💳 إدارة الأقساط</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" onclick="printOverdueInstallmentCustomers()">🖨️ طباعة المتأخرين</button><button class="btn primary" onclick="loadInstallmentCustomers()">🔄 تحديث</button></div></div>
  <div class="grid3">
@@ -515,7 +515,18 @@ async function saveWalletTx(){
 <div class="panel" style="max-width:1050px;margin:20px auto">
 <div class="sectionTitle"><h2>📄 سند حساب المورد</h2><div><button class="btn primary" onclick="printSupplierStatement()">🖨️ طباعة</button> <button class="btn" onclick="$('supplierStatement').classList.add('hidden')">إغلاق</button></div></div>
 <div id="supplierStatementBody"></div>
-</div></div></main>
+</div></div><section id="archive" class="hidden">
+<div class="panel">
+ <div class="sectionTitle"><div><h2>🗄️ الأرشيف المالي</h2><span class="muted">نسخة تاريخية للقراءة فقط؛ لا تعدّل أو تحذف أي سجل أصلي.</span></div><button class="btn primary" onclick="loadFinancialArchive()">🔄 تحديث الأرشيف</button></div>
+ <div id="financialArchiveSummary" class="kpis" style="margin:12px 0"></div>
+ <div class="grid3">
+  <div class="field"><label>نوع السجلات</label><select id="financialArchiveTable" onchange="loadFinancialArchiveRows()"><option value="">كل الجداول</option></select></div>
+  <div class="field"><label>التصنيف</label><select id="financialArchiveClass" onchange="loadFinancialArchiveRows()"><option value="">الكل</option><option value="legacy">حسابات سابقة</option><option value="protected">رحلة 1/12 والحسابات النشطة</option><option value="review">بحاجة إلى مراجعة</option></select></div>
+ </div>
+ <div id="financialArchiveRows" class="table" style="margin-top:14px"><div class="msg">اضغط تحديث لعرض الأرشيف.</div></div>
+</div>
+</section>
+</main>
 </div>
 <div id="login" class="panel" style="max-width:420px;margin:80px auto"><h2>تسجيل الدخول</h2><input id="email" type="email" placeholder="البريد الإلكتروني" style="width:100%;padding:11px;margin:6px 0"><input id="password" type="password" placeholder="كلمة المرور" style="width:100%;padding:11px;margin:6px 0"><button class="btn primary" style="width:100%;margin-top:8px" onclick="login()">دخول</button><div id="loginMsg"></div></div>
 <script>
@@ -1481,6 +1492,35 @@ function renderDebtors(){
  $('debtSummary').innerHTML='<div class="kpi"><span>عدد المديونين</span><b>'+a.length+'</b></div><div class="kpi"><span>إجمالي الحجوزات</span><b>'+fmt(total)+'</b></div><div class="kpi"><span>المدفوع</span><b>'+fmt(paid)+'</b></div><div class="kpi"><span>إجمالي المتبقي</span><b>'+fmt(rem)+'</b></div>';
  $('debtRows').innerHTML='<table><thead><tr><th>المعتمر</th><th>الرحلة</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+
  (a.map(x=>'<tr><td><b>'+esc(x.full_name||'—')+'</b><br><small>'+esc(x.booking_number||'')+'</small></td><td>'+esc(programName(x.program_id))+'</td><td>'+fmt(x.total_amount)+'</td><td>'+fmt(x.paid)+'</td><td><b style="color:#a33">'+fmt(x.remaining)+'</b></td><td>'+((x.paid>0)?'🟠 جزئي':'🔴 غير مسدد')+'</td><td><button class="btn primary" onclick="payBooking(\''+x.id+'\')">💰 تسجيل دفعة</button></td></tr>').join('')||'<tr><td colspan="7">لا توجد ذمم مستحقة.</td></tr>')+'</tbody></table>';
+}
+const FINANCIAL_CUTOFF='2026-12-01';
+let FINANCIAL_ARCHIVE_BATCH=null;
+async function loadFinancialArchive(){
+ const box=$('financialArchiveSummary');if(!box)return;
+ box.innerHTML='<div class="msg">جاري تحميل الأرشيف...</div>';
+ const r=await db.rpc('get_financial_archive_batches');
+ if(r.error){box.innerHTML='<div class="msg err">تعذر تحميل الأرشيف: '+esc(r.error.message)+'</div>';return}
+ const batches=Array.isArray(r.data)?r.data:[];
+ FINANCIAL_ARCHIVE_BATCH=batches[0]||null;
+ if(!FINANCIAL_ARCHIVE_BATCH){box.innerHTML='<div class="msg">لا توجد نسخ أرشيف محفوظة.</div>';return}
+ const c=FINANCIAL_ARCHIVE_BATCH.classification_counts||{};
+ box.innerHTML='<div class="kpi"><small>إجمالي السجلات المحفوظة</small><b>'+fmt(Object.values(FINANCIAL_ARCHIVE_BATCH.row_counts||{}).reduce((a,b)=>a+Number(b||0),0))+'</b></div><div class="kpi"><small>الحسابات السابقة</small><b>'+fmt(c.legacy||0)+'</b></div><div class="kpi"><small>الحسابات المحمية</small><b>'+fmt(c.protected||0)+'</b></div><div class="kpi"><small>بحاجة إلى مراجعة</small><b>'+fmt(c.review||0)+'</b></div><div class="msg">الفاصل المالي: '+esc(FINANCIAL_ARCHIVE_BATCH.cutoff_date)+' — حالة النسخة: '+esc(FINANCIAL_ARCHIVE_BATCH.status)+' — عرض للقراءة فقط</div>';
+ const sel=$('financialArchiveTable'), old=sel.value;
+ const tables=Object.keys(FINANCIAL_ARCHIVE_BATCH.row_counts||{});
+ sel.innerHTML='<option value="">كل الجداول</option>'+tables.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
+ if(tables.includes(old))sel.value=old;
+ await loadFinancialArchiveRows();
+}
+async function loadFinancialArchiveRows(){
+ if(!FINANCIAL_ARCHIVE_BATCH)return;
+ const box=$('financialArchiveRows');box.innerHTML='<div class="msg">جاري جلب السجلات...</div>';
+ const table=$('financialArchiveTable').value||null,cl=$('financialArchiveClass').value||null;
+ const r=await db.rpc('get_financial_archive_rows',{p_batch_id:FINANCIAL_ARCHIVE_BATCH.id,p_table_name:table,p_classification:cl,p_limit:250});
+ if(r.error){box.innerHTML='<div class="msg err">'+esc(r.error.message)+'</div>';return}
+ const rows=Array.isArray(r.data)?r.data:[];
+ const label={legacy:'حساب سابق',protected:'حساب محمي / نشط',review:'بحاجة إلى مراجعة'};
+ box.innerHTML='<div class="muted" style="margin:8px 0">يعرض حتى 250 سجلًا في كل طلب. البيانات الأصلية لم تتغير.</div><table><thead><tr><th>الجدول</th><th>التصنيف</th><th>المعرّف</th><th>ملخص السجل</th></tr></thead><tbody>'+
+ rows.map(x=>{const d=x.row_data||{},summary=d.full_name||d.description||d.buyer_name||d.invoice_number||d.booking_number||d.title||d.transaction_type||d.category||'سجل محفوظ';return '<tr><td>'+esc(x.table_name)+'</td><td>'+esc(label[x.classification]||x.classification)+'</td><td><small>'+esc(x.source_id)+'</small></td><td>'+esc(summary)+'<br><small>'+esc(d.transaction_date||d.payment_date||d.issued_at||d.created_at||'')+'</small></td></tr>'}).join('')||'<tr><td colspan="4">لا توجد سجلات مطابقة.</td></tr>'+'</tbody></table>';
 }
 function showTab(id,el){document.querySelectorAll('main section[id]').forEach(s=>s.classList.add('hidden'));$(id).classList.remove('hidden');document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');if(id==='receivables')loadCustomerInvoices();if(id==='installments')loadInstallmentCustomers();if(id==='debts')loadDebtors()}
 function programName(id){const p=PROGS.find(x=>x.id===id);return p?p.title:'—'}function fmtDate(v){return v?new Date(v).toLocaleDateString('ar-IQ'):''}function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
