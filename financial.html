@@ -846,28 +846,31 @@ function renderTripFocus(){
  const pilgrimPayments=PAY.filter(x=>bookingIds.has(x.booking_id));
 
  const incomeRowsForSummary=[...directIncome,...pilgrimPayments];
+ const salesRows=tripBookings.map(b=>({amount:Number(b.total_amount||0),currency:p.currency||'USD'}));
  const receivableRows=[];
  tripBookings.forEach(b=>{
   const paid=pilgrimPayments.filter(x=>x.booking_id===b.id).reduce((n,x)=>n+Number(x.amount||0),0);
   const due=Math.max(0,Number(b.total_amount||0)-paid);
   if(due>0)receivableRows.push({amount:due,currency:p.currency||'USD'});
  });
+ const salesByCurrency=moneyByCurrency(salesRows);
+ const collectedByCurrency=moneyByCurrency(pilgrimPayments);
  const incomeByCurrency=moneyByCurrency(incomeRowsForSummary);
  const expenseByCurrency=moneyByCurrency(expenses);
  const cashNetByCurrency=netByCurrency(incomeRowsForSummary,expenses);
  const receivableByCurrency=moneyByCurrency(receivableRows);
  const projectedNetByCurrency=netByCurrency([...incomeRowsForSummary,...receivableRows],expenses);
- const pilgrimByCurrency=moneyByCurrency(pilgrimPayments);
  const incomeText=directIncome.length?moneyByCurrency(directIncome):'0';
 
  $('tripFocusSummary').innerHTML=
-   '<div class="kpi"><small>🟢 المقبوض فعلياً</small><b>'+incomeByCurrency+'</b><span class="muted">المبالغ التي دخلت الصندوق فعلاً</span></div>'+
+   '<div class="kpi"><small>🧾 إجمالي قيمة الحجوزات (المبيعات)</small><b>'+salesByCurrency+'</b><span class="muted">'+tripBookings.length+' حجزاً مسجلاً، سواء دُفع أم لم يُدفع</span></div>'+
+   '<div class="kpi"><small>💵 المقبوض من المعتمرين</small><b>'+collectedByCurrency+'</b><span class="muted">مجموع الدفعات التي استلمتها الشركة فعلياً</span></div>'+
+   '<div class="kpi"><small>📌 المتبقي بذمم المعتمرين</small><b>'+receivableByCurrency+'</b><span class="muted">'+receivableRows.length+' حجزاً عليه متبقي</span></div>'+
+   '<div class="kpi"><small>🟢 إجمالي الوارد الفعلي</small><b>'+incomeByCurrency+'</b><span class="muted">قبض المعتمرين + الوارد المباشر، دون تكرار</span></div>'+
    '<div class="kpi"><small>🔴 صرف الرحلة الفعلي</small><b>'+expenseByCurrency+'</b><span class="muted">'+expenses.length+' حركة صرف مسجلة</span></div>'+
-   '<div class="kpi"><small>📉 الصافي النقدي الحالي</small><b>'+cashNetByCurrency+'</b><span class="muted">المقبوض فعلياً − المصروف الفعلي</span></div>'+
-   '<div class="kpi"><small>🧾 ذمم المعتمرين غير المحصلة</small><b>'+receivableByCurrency+'</b><span class="muted">'+receivableRows.length+' حجزاً عليه متبقي</span></div>'+
-   '<div class="kpi"><small>📈 الصافي المتوقع بعد التحصيل</small><b>'+projectedNetByCurrency+'</b><span class="muted">بعد استلام جميع مستحقات الحجوزات، وليس ربحاً محققاً بعد</span></div>'+
-   '<div class="kpi"><small>👤 قبض المعتمرين</small><b>'+pilgrimByCurrency+'</b><span class="muted">'+pilgrimPayments.length+' دفعة فعلية</span></div>'+
-   '<div class="kpi"><small>💵 وارد مالي مباشر</small><b style="font-size:13px">'+esc(incomeText)+'</b><span class="muted">'+directIncome.length+' حركة</span></div>';
+   '<div class="kpi"><small>📉 الصافي النقدي الحالي</small><b>'+cashNetByCurrency+'</b><span class="muted">الوارد الفعلي − المصروف الفعلي</span></div>'+
+   '<div class="kpi"><small>📈 الصافي المتوقع بعد تحصيل الذمم</small><b>'+projectedNetByCurrency+'</b><span class="muted">تقدير بعد تحصيل المستحقات، وليس ربحاً محققاً</span></div>'+
+   '<div class="kpi"><small>💵 وارد مالي مباشر</small><b style="font-size:13px">'+esc(incomeText)+'</b><span class="muted">'+directIncome.length+' حركة أخرى غير قبض المعتمرين</span></div>';
  const incomeRows=[
    ...directIncome.map(x=>({...x,_movement:'وارد مباشر',_source:'الإدارة المالية',_iqd:Number(x.currency==='IQD'?x.amount:x.amount_iqd||0),_party:x.party_name||'—'})),
    ...pilgrimPayments.map(x=>({...x,_movement:'قبض معتمر',_source:'سداد المعتمرين',_iqd:Number(x.currency==='IQD'?x.amount:0),_party:(BOOK.find(b=>b.id===x.booking_id)?.full_name)||'—',description:x.notes||'دفعة معتمر'}))
