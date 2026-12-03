@@ -976,22 +976,14 @@ function renderIncome(){
 async function editManualIncome(id){
  const x=TX.find(v=>v.id===id&&v.direction==='in'&&v.source_type==='manual');
  if(!x){alert('هذه الحركة غير متاحة للتعديل من هنا.');return}
- const amount=prompt('المبلغ:',String(x.amount??''));if(amount===null)return;
- const n=Number(amount);if(!Number.isFinite(n)||n<=0){alert('أدخل مبلغاً صحيحاً أكبر من صفر.');return}
- const currency=prompt('العملة (IQD أو USD أو SAR):',x.currency||'IQD');if(currency===null)return;
- const cur=currency.trim().toUpperCase();if(!['IQD','USD','SAR'].includes(cur)){alert('العملة غير صحيحة.');return}
- const cats=[['trip_income','إيراد رحلة'],['visa_income','إيراد تأشيرة'],['hotel_income','إيراد حجز فندق'],['other_income','إيراد آخر']];
- const category=prompt('نوع الإيراد:\n1 إيراد رحلة\n2 إيراد تأشيرة\n3 إيراد حجز فندق\n4 إيراد آخر',String(Math.max(0,cats.findIndex(v=>v[0]===x.category)+1)));
- if(category===null)return;const ci=Number(category)-1;if(!Number.isInteger(ci)||ci<0||ci>=cats.length){alert('نوع الإيراد غير صحيح.');return}
- const program=prompt('معرّف الرحلة (اتركه فارغاً دون ربط):',x.program_id||'');if(program===null)return;
- if(program.trim()&&!PROGS.some(v=>v.id===program.trim())){alert('معرّف الرحلة غير موجود.');return}
- const party=prompt('من / الطرف:',x.party_name||'');if(party===null)return;
- const date=prompt('التاريخ (YYYY-MM-DD):',String(x.transaction_date||'').slice(0,10));if(date===null)return;
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)){alert('صيغة التاريخ غير صحيحة.');return}
- const notes=prompt('ملاحظات:',x.notes||'');if(notes===null)return;
- const r=await db.from('finance_transactions').update({amount:n,currency:cur,category:cats[ci][0],description:cats[ci][1],program_id:program.trim()||null,party_name:party.trim()||null,transaction_date:new Date(date+'T12:00:00').toISOString(),notes:notes.trim()||null}).eq('id',id).eq('direction','in').eq('source_type','manual');
- if(r.error){alert('تعذر تعديل الوارد: '+r.error.message);return}
- await loadAll();alert('✅ تم تعديل حركة الوارد بنجاح دون إنشاء حركة جديدة.');
+ const amount=prompt('أدخل المبلغ الجديد فقط ('+(x.currency||'IQD')+'):',String(x.amount??''));
+ if(amount===null)return;
+ const n=Number(amount);
+ if(!Number.isFinite(n)||n<=0){alert('أدخل مبلغاً صحيحاً أكبر من صفر.');return}
+ if(n===Number(x.amount))return;
+ const r=await db.from('finance_transactions').update({amount:n}).eq('id',id).eq('direction','in').eq('source_type','manual');
+ if(r.error){alert('تعذر تعديل مبلغ الوارد: '+r.error.message);return}
+ await loadAll();alert('تم تعديل مبلغ الوارد فقط، وبقيت بقية التفاصيل كما هي.');
 }
 function renderRecent(O=officialTx()){
  const finance=TX.map(x=>({...x,_movement:x.direction==='in'?'وارد':'صرف',_sourceOrder:new Date(x.transaction_date).getTime()}));
