@@ -572,7 +572,7 @@ async function loadAll(){
  const [sr,wr]=await Promise.all([withTimeout(db.from('suppliers').select('*').order('created_at',{ascending:false})),withTimeout(db.from('supplier_wallet_transactions').select('*').order('transaction_date',{ascending:false}))]);
  SUPPLIERS=sr.data||[];
  WALLET_TX=(wr.data||[]).filter(x=>x.program_id?!oldProgramIds.has(x.program_id):String(x.transaction_date||'')>=FINANCIAL_CUTOFF);
- fillPrograms();fillSupplierTools();toggleOutSupplier();COMPLETED_PENDING=PROGS.filter(p=>p.status==='full'&&p.departure_date&&p.departure_date<dateToday());renderAll();renderSettlement();
+ fillPrograms();fillSupplierTools();toggleOutSupplier();COMPLETED_PENDING=PROGS.filter(p=>p.status==='full'&&p.departure_date&&p.departure_date>=FINANCIAL_CUTOFF&&p.departure_date<dateToday());renderAll();renderSettlement();
 }
 function toggleOutSupplier(){
  const isSupplier=$('outCat').value==='supplier_payment';
@@ -655,7 +655,7 @@ function fillPrograms(){
  ['inProgram','outProgram','pilgrimProgramFilter'].forEach(id=>{
   const el=$(id);if(!el)return;
   const cur=el.value,first=id==='pilgrimProgramFilter'?'<option value="">كل الرحلات</option>':'<option value="">بدون رحلة</option>';
-  el.innerHTML=first+PROGS.map(p=>'<option value="'+p.id+'">'+esc(p.title)+' — '+(p.departure_date||'')+'</option>').join('');
+  const activePrograms=PROGS.filter(p=>!p.departure_date||p.departure_date>=FINANCIAL_CUTOFF);\n  el.innerHTML=first+activePrograms.map(p=>'<option value="'+p.id+'">'+esc(p.title)+' — '+(p.departure_date||'')+'</option>').join('');
   el.value=cur;
  });
  renderSharedTripChoices();
@@ -678,7 +678,7 @@ function programNamesForTx(x){
 function renderSharedTripChoices(){
  const el=$('outSharedPrograms');if(!el)return;
  const selected=new Set([...el.querySelectorAll('input[type="checkbox"]:checked')].map(o=>o.value));
- el.innerHTML=PROGS.map(p=>'<label style="display:flex;align-items:center;gap:9px;padding:10px 12px;background:#fff;border:1px solid #d5e0e6;border-radius:10px;cursor:pointer;transition:.15s"><input type="checkbox" value="'+p.id+'" '+(selected.has(p.id)?'checked':'')+' onchange="renderSharedAllocationEditor()" style="width:18px;height:18px;accent-color:#176644"><span><b>'+esc(p.title)+'</b><br><small class="muted">'+esc(p.departure_date||'')+'</small></span></label>').join('')||'<div class="muted">لا توجد رحلات متاحة.</div>';
+ const activePrograms=PROGS.filter(p=>!p.departure_date||p.departure_date>=FINANCIAL_CUTOFF);\n el.innerHTML=activePrograms.map(p=>'<label style="display:flex;align-items:center;gap:9px;padding:10px 12px;background:#fff;border:1px solid #d5e0e6;border-radius:10px;cursor:pointer;transition:.15s"><input type="checkbox" value="'+p.id+'" '+(selected.has(p.id)?'checked':'')+' onchange="renderSharedAllocationEditor()" style="width:18px;height:18px;accent-color:#176644"><span><b>'+esc(p.title)+'</b><br><small class="muted">'+esc(p.departure_date||'')+'</small></span></label>').join('')||'<div class="muted">لا توجد رحلات متاحة.</div>';
  renderSharedAllocationEditor();
 }
 function syncTripExpenseMode(){
@@ -1500,7 +1500,7 @@ async function loadDebtors(){
   const activeIds=new Set(active.map(b=>b.id));
   const paid={};(pm.data||[]).filter(x=>activeIds.has(x.booking_id)).forEach(x=>paid[x.booking_id]=(paid[x.booking_id]||0)+Number(x.amount||0));
   DEBTORS=active.map(b=>({...b,paid:paid[b.id]||0,remaining:Math.max(Number(b.total_amount||0)-(paid[b.id]||0),0)})).filter(x=>x.remaining>0);
-  const sel=$('debtProgram');if(sel){const old=sel.value;sel.innerHTML='<option value="">كل الرحلات</option>'+PROGS.map(p=>'<option value="'+p.id+'">'+esc(p.title)+'</option>').join('');sel.value=old;}
+  const sel=$('debtProgram');if(sel){const old=sel.value;sel.innerHTML='<option value="">كل الرحلات</option>'+PROGS.filter(p=>!p.departure_date||p.departure_date>=FINANCIAL_CUTOFF).map(p=>'<option value="'+p.id+'">'+esc(p.title)+'</option>').join('');sel.value=old;}
   renderDebtors();
  }catch(e){box.innerHTML='<div class="msg err">تعذر جلب الذمم: '+esc(e?.message||e)+'</div>'}
 }
