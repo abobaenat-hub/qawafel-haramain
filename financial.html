@@ -550,14 +550,28 @@ async function loadAll(){
  const withTimeout=(p,ms=15000)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('انتهت مهلة جلب البيانات بعد 15 ثانية')),ms))]);
  const [tx,b,p,pgr,ftp]=await Promise.all([
   withTimeout(db.from('finance_transactions').select('*').order('transaction_date',{ascending:false}).limit(1000)),
-  withTimeout(db.from('bookings').select('id,booking_number,full_name,total_amount,program_id,status').order('created_at',{ascending:false})),
+  withTimeout(db.from('bookings').select('id,booking_number,full_name,total_amount,program_id,status,created_at').order('created_at',{ascending:false})),
   withTimeout(db.from('payments').select('id,booking_id,amount,currency,payment_method,payment_date,reference,notes').order('payment_date',{ascending:false})),
   withTimeout(db.from('programs').select('id,title,departure_date,status,travel_type,currency').order('departure_date',{ascending:false})),
   withTimeout(db.from('finance_transaction_programs').select('*'))
  ]);
- TX=tx.data||[];BOOK=b.data||[];PAY=p.data||[];PROGS=pgr.data||[];FIN_TX_PROGRAMS=ftp.data||[];
+ PROGS=pgr.data||[];FIN_TX_PROGRAMS=ftp.data||[];
+ const allBookings=b.data||[], allPayments=p.data||[], allTransactions=tx.data||[];
+ const oldProgramIds=new Set(PROGS.filter(x=>x.departure_date&&x.departure_date<FINANCIAL_CUTOFF).map(x=>x.id));
+ const activeBookings=allBookings.filter(x=>x.program_id?!oldProgramIds.has(x.program_id):String(x.created_at||'')>=FINANCIAL_CUTOFF);
+ const activeBookingIds=new Set(activeBookings.map(x=>x.id));
+ BOOK=activeBookings;
+ PAY=allPayments.filter(x=>x.booking_id?activeBookingIds.has(x.booking_id):String(x.payment_date||'')>=FINANCIAL_CUTOFF);
+ TX=allTransactions.filter(x=>{
+  const allocations=FIN_TX_PROGRAMS.filter(a=>a.finance_transaction_id===x.id).map(a=>a.program_id);
+  if(allocations.length)return allocations.some(id=>!oldProgramIds.has(id));
+  if(x.program_id)return !oldProgramIds.has(x.program_id);
+  if(x.booking_id)return activeBookingIds.has(x.booking_id);
+  return String(x.transaction_date||'')>=FINANCIAL_CUTOFF;
+ });
  const [sr,wr]=await Promise.all([withTimeout(db.from('suppliers').select('*').order('created_at',{ascending:false})),withTimeout(db.from('supplier_wallet_transactions').select('*').order('transaction_date',{ascending:false}))]);
- SUPPLIERS=sr.data||[];WALLET_TX=wr.data||[];
+ SUPPLIERS=sr.data||[];
+ WALLET_TX=(wr.data||[]).filter(x=>x.program_id?!oldProgramIds.has(x.program_id):String(x.transaction_date||'')>=FINANCIAL_CUTOFF);
  fillPrograms();fillSupplierTools();toggleOutSupplier();COMPLETED_PENDING=PROGS.filter(p=>p.status==='full'&&p.departure_date&&p.departure_date<dateToday());renderAll();renderSettlement();
 }
 function toggleOutSupplier(){
@@ -1285,7 +1299,7 @@ async function loadCustomerInvoices(){
  box.innerHTML='<tr><td colspan="10" style="text-align:center;padding:20px">جاري تحميل المستحقات...</td></tr>';
  const r=await db.from('customer_invoices').select('*,suppliers(name)').order('issued_at',{ascending:false});
  if(r.error){box.innerHTML='<tr><td colspan="10" class="out">تعذر تحميل الفواتير: '+esc(r.error.message)+'</td></tr>';return}
- const rows=r.data||[];
+ const rows=(r.data||[]).filter(x=>String(x.issued_at||'')>=FINANCIAL_CUTOFF);
  const totalsByCur={};
  rows.forEach(x=>{
    if(x.status==='cancelled')return;
@@ -1378,7 +1392,10 @@ async function loadInstallmentCustomers(){
    db.from('payments').select('id,booking_id,amount,currency,payment_method,payment_date,notes').order('payment_date',{ascending:false})
   ]);
   if(ir.error)throw ir.error;if(pr.error)throw pr.error;if(br.error)throw br.error;if(pm.error)throw pm.error;
-  const plans=ir.data||[], pilgrims=pr.data||[], bookings=br.data||[], payments=pm.data||[];
+  const oldIds=new Set(PROGS.filter(p=>p.departure_date&&p.departure_date<FINANCIAL_CUTOFF).map(p=>p.id));
+  const bookings=(br.data||[]).filter(b=>b.program_id?!oldIds.has(b.program_id):String(b.created_at||'')>=FINANCIAL_CUTOFF);
+  const activeIds=new Set(bookings.map(b=>b.id));
+  const plans=(ir.data||[]).filter(x=>activeIds.has(x.booking_id)), pilgrims=(pr.data||[]).filter(x=>activeIds.has(x.booking_id)), payments=(pm.data||[]).filter(x=>activeIds.has(x.booking_id));
   const map={};
   plans.forEach(x=>{if(!map[x.booking_id])map[x.booking_id]={plans:[],paid:0};map[x.booking_id].plans.push(x);});
   payments.forEach(x=>{if(map[x.booking_id])map[x.booking_id].paid+=Number(x.amount||0);});
@@ -1478,8 +1495,11 @@ async function loadDebtors(){
    db.from('payments').select('id,booking_id,amount,currency,payment_method,payment_date,notes').order('payment_date',{ascending:false})
   ]);
   if(br.error)throw br.error;if(pm.error)throw pm.error;
-  const paid={};(pm.data||[]).forEach(x=>paid[x.booking_id]=(paid[x.booking_id]||0)+Number(x.amount||0));
-  DEBTORS=(br.data||[]).map(b=>({...b,paid:paid[b.id]||0,remaining:Math.max(Number(b.total_amount||0)-(paid[b.id]||0),0)})).filter(x=>x.remaining>0);
+  const oldIds=new Set(PROGS.filter(p=>p.departure_date&&p.departure_date<FINANCIAL_CUTOFF).map(p=>p.id));
+  const active=(br.data||[]).filter(b=>b.program_id?!oldIds.has(b.program_id):String(b.created_at||'')>=FINANCIAL_CUTOFF);
+  const activeIds=new Set(active.map(b=>b.id));
+  const paid={};(pm.data||[]).filter(x=>activeIds.has(x.booking_id)).forEach(x=>paid[x.booking_id]=(paid[x.booking_id]||0)+Number(x.amount||0));
+  DEBTORS=active.map(b=>({...b,paid:paid[b.id]||0,remaining:Math.max(Number(b.total_amount||0)-(paid[b.id]||0),0)})).filter(x=>x.remaining>0);
   const sel=$('debtProgram');if(sel){const old=sel.value;sel.innerHTML='<option value="">كل الرحلات</option>'+PROGS.map(p=>'<option value="'+p.id+'">'+esc(p.title)+'</option>').join('');sel.value=old;}
   renderDebtors();
  }catch(e){box.innerHTML='<div class="msg err">تعذر جلب الذمم: '+esc(e?.message||e)+'</div>'}
