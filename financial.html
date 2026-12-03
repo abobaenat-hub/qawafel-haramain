@@ -1301,7 +1301,9 @@ async function loadCustomerInvoices(){
  box.innerHTML='<tr><td colspan="10" style="text-align:center;padding:20px">جاري تحميل المستحقات...</td></tr>';
  const r=await db.from('customer_invoices').select('*,suppliers(name)').order('issued_at',{ascending:false});
  if(r.error){box.innerHTML='<tr><td colspan="10" class="out">تعذر تحميل الفواتير: '+esc(r.error.message)+'</td></tr>';return}
+ const reviewRows=(r.data||[]).filter(x=>String(x.issued_at||'')<FINANCIAL_CUTOFF&&x.buyer_type==='customer'&&x.source_type==='customer_invoice');
  const rows=(r.data||[]).filter(x=>String(x.issued_at||'')>=FINANCIAL_CUTOFF);
+ const displayRows=[...reviewRows,...rows];
  const totalsByCur={};
  rows.forEach(x=>{
    if(x.status==='cancelled')return;
@@ -1313,13 +1315,14 @@ async function loadCustomerInvoices(){
  const currencyCards=Object.entries(totalsByCur).map(([cur,v])=>
    '<div class="kpi" style="background:#fff;color:var(--text);border:1px solid var(--line)"><small>إجمالي المتبقي — '+(currencyLabels[cur]||cur)+'</small><b>'+fmt(v.remaining)+' '+(currencyLabels[cur]||cur)+'</b><span class="muted">المدفوع: '+fmt(v.paid)+' '+(currencyLabels[cur]||cur)+' — الإجمالي: '+fmt(v.amount)+' '+(currencyLabels[cur]||cur)+'</span></div>'
  ).join('');
- sum.innerHTML=currencyCards+
+ sum.innerHTML=(reviewRows.length?'<div class="msg" style="background:#fff9e9;border:1px solid #ead9a7">توجد '+reviewRows.length+' فاتورة قديمة بحاجة لتحديد الرحلة قبل ضمها للحسابات الجديدة.</div>':'')+currencyCards+
  '<div class="kpi" style="background:#fff;color:var(--text);border:1px solid var(--line)"><small>فواتير مسددة</small><b>'+rows.filter(x=>x.status==='paid').length+'</b></div>'+
  '<div class="kpi" style="background:#fff;color:var(--text);border:1px solid var(--line)"><small>عدد الفواتير</small><b>'+rows.length+'</b></div>';
- box.innerHTML=rows.map(x=>{
+ box.innerHTML=displayRows.map(x=>{
+   const isReview=String(x.issued_at||'')<FINANCIAL_CUTOFF;
    const rem=Math.max(0,Number(x.amount||0)-Number(x.paid_amount||0)),cur=x.currency||'IQD';
-   const label=x.status==='paid'?'مدفوعة':x.status==='partial'?'مدفوعة جزئيًا':x.status==='cancelled'?'ملغاة':'غير مدفوعة';
-   return '<tr><td><b>'+esc(x.invoice_number)+'</b></td><td>'+esc(x.buyer_name||'—')+'<br><span class="pill">'+esc(x.buyer_type||'عميل')+'</span></td><td>'+esc(x.service_description||'—')+'</td><td>'+esc(x.suppliers?.name||'—')+'</td><td><b>'+fmt(x.amount)+' '+esc(cur)+'</b></td><td class="in">'+fmt(x.paid_amount||0)+' '+esc(cur)+'</td><td class="'+(rem?'out':'in')+'"><b>'+fmt(rem)+' '+esc(cur)+'</b></td><td><span class="invoice-status invoice-'+esc(x.status)+'">'+label+'</span></td><td>'+fmtDate(x.issued_at)+'</td><td><button class="btn" onclick="showCustomerInvoice(\''+x.id+'\')">📄 فتح</button> <button class="btn gold" onclick="editCustomerInvoice(\''+x.id+'\')">✏️ تعديل</button> '+(x.status!=='paid'&&x.status!=='cancelled'?'<button class="btn green" onclick="registerCustomerInvoicePayment(\''+x.id+'\')">💳 قبض</button>':'')+'</td></tr>';
+   const label=isReview?'بحاجة لتحديد الرحلة':x.status==='paid'?'مدفوعة':x.status==='partial'?'مدفوعة جزئيًا':x.status==='cancelled'?'ملغاة':'غير مدفوعة';
+   return '<tr'+(isReview?' style="background:#fff9e9"':'')+'><td><b>'+esc(x.invoice_number)+'</b></td><td>'+esc(x.buyer_name||'—')+'<br><span class="pill">'+esc(x.buyer_type||'عميل')+'</span></td><td>'+esc(x.service_description||'—')+'</td><td>'+esc(x.suppliers?.name||'—')+'</td><td><b>'+fmt(x.amount)+' '+esc(cur)+'</b></td><td class="in">'+fmt(x.paid_amount||0)+' '+esc(cur)+'</td><td class="'+(rem?'out':'in')+'"><b>'+fmt(rem)+' '+esc(cur)+'</b></td><td><span class="invoice-status invoice-'+esc(x.status)+'">'+label+'</span></td><td>'+fmtDate(x.issued_at)+'</td><td><button class="btn" onclick="showCustomerInvoice(\''+x.id+'\')">📄 فتح</button> '+(isReview?'': '<button class="btn gold" onclick="editCustomerInvoice(\''+x.id+'\')">✏️ تعديل</button> '+(x.status!=='paid'&&x.status!=='cancelled'?'<button class="btn green" onclick="registerCustomerInvoicePayment(\''+x.id+'\')">💳 قبض</button>':''))+'</td></tr>';
  }).join('')||'<tr><td colspan="10" style="text-align:center;padding:20px">لا توجد فواتير مستحقات.</td></tr>';
 }
 async function showCustomerInvoice(id){
