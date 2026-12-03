@@ -557,7 +557,7 @@ async function loadAll(){
  ]);
  PROGS=pgr.data||[];FIN_TX_PROGRAMS=ftp.data||[];
  const allBookings=b.data||[], allPayments=p.data||[], allTransactions=tx.data||[];
- const oldProgramIds=new Set(PROGS.filter(x=>x.departure_date&&x.departure_date<FINANCIAL_CUTOFF).map(x=>x.id));
+ const oldProgramIds=new Set(PROGS.filter(x=>x.id!==FINANCIAL_PROTECTED_PROGRAM_ID&&(!x.departure_date||x.departure_date<FINANCIAL_CUTOFF)).map(x=>x.id));
  const activeBookings=allBookings.filter(x=>x.program_id?!oldProgramIds.has(x.program_id):String(x.created_at||'')>=FINANCIAL_CUTOFF);
  const activeBookingIds=new Set(activeBookings.map(x=>x.id));
  BOOK=activeBookings;
@@ -655,7 +655,7 @@ function fillPrograms(){
  ['inProgram','outProgram','pilgrimProgramFilter'].forEach(id=>{
   const el=$(id);if(!el)return;
   const cur=el.value,first=id==='pilgrimProgramFilter'?'<option value="">كل الرحلات</option>':'<option value="">بدون رحلة</option>';
-  const activePrograms=PROGS.filter(p=>!p.departure_date||p.departure_date>=FINANCIAL_CUTOFF);
+  const activePrograms=PROGS.filter(p=>p.id===FINANCIAL_PROTECTED_PROGRAM_ID||(p.departure_date&&p.departure_date>=FINANCIAL_CUTOFF));
   el.innerHTML=first+activePrograms.map(p=>'<option value="'+p.id+'">'+esc(p.title)+' — '+(p.departure_date||'')+'</option>').join('');
   el.value=cur;
  });
@@ -1397,7 +1397,7 @@ async function loadInstallmentCustomers(){
    db.from('payments').select('id,booking_id,amount,currency,payment_method,payment_date,notes').order('payment_date',{ascending:false})
   ]);
   if(ir.error)throw ir.error;if(pr.error)throw pr.error;if(br.error)throw br.error;if(pm.error)throw pm.error;
-  const oldIds=new Set(PROGS.filter(p=>p.departure_date&&p.departure_date<FINANCIAL_CUTOFF).map(p=>p.id));
+  const oldIds=new Set(PROGS.filter(p=>p.id!==FINANCIAL_PROTECTED_PROGRAM_ID&&(!p.departure_date||p.departure_date<FINANCIAL_CUTOFF)).map(p=>p.id));
   const bookings=(br.data||[]).filter(b=>b.program_id?!oldIds.has(b.program_id):String(b.created_at||'')>=FINANCIAL_CUTOFF);
   const activeIds=new Set(bookings.map(b=>b.id));
   const plans=(ir.data||[]).filter(x=>activeIds.has(x.booking_id)), pilgrims=(pr.data||[]).filter(x=>activeIds.has(x.booking_id)), payments=(pm.data||[]).filter(x=>activeIds.has(x.booking_id));
@@ -1519,6 +1519,7 @@ function renderDebtors(){
  (a.map(x=>'<tr><td><b>'+esc(x.full_name||'—')+'</b><br><small>'+esc(x.booking_number||'')+'</small></td><td>'+esc(programName(x.program_id))+'</td><td>'+fmt(x.total_amount)+'</td><td>'+fmt(x.paid)+'</td><td><b style="color:#a33">'+fmt(x.remaining)+'</b></td><td>'+((x.paid>0)?'🟠 جزئي':'🔴 غير مسدد')+'</td><td><button class="btn primary" onclick="payBooking(\''+x.id+'\')">💰 تسجيل دفعة</button></td></tr>').join('')||'<tr><td colspan="7">لا توجد ذمم مستحقة.</td></tr>')+'</tbody></table>';
 }
 const FINANCIAL_CUTOFF='2026-12-01';
+const FINANCIAL_PROTECTED_PROGRAM_ID='d05cfb1f-e79d-4c84-b9fc-32b0f68ed6d4';
 let FINANCIAL_ARCHIVE_BATCH=null;
 async function loadFinancialArchive(){
  const box=$('financialArchiveSummary');if(!box)return;
