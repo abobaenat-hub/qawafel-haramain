@@ -367,7 +367,7 @@ async function saveWalletTx(){
 <div class="tab" onclick="showTab('ledger',this)">📒 كل الحركات</div><div class="tab" onclick="showTab('report',this)">📈 التقرير المالي</div><div class="tab" onclick="showTab('settlement',this)">⏳ تصفية الرحلات المكتملة</div><div class="tab" onclick="showTab('receivables',this)">🧾 الفواتير</div>
 </div>
 
-<div class="tabs"><div class="tab" onclick="showTab('suppliers',this)">🏢 الموردون والخزائن</div><div class="tab" onclick="showTab('installments',this);loadInstallmentCustomers()">💳 جماعة الأقساط</div><div class="tab" onclick="showTab('debts',this);loadDebtors()">📌 الذمم المستحقة</div></div><section id="installments" class="hidden">
+<div class="tabs"><div class="tab" onclick="showTab('suppliers',this)">🏢 الموردون والخزائن</div><div class="tab" onclick="showTab('installments',this);loadInstallmentCustomers()">💳 جماعة الأقساط</div><div class="tab" onclick="showTab('debts',this);loadDebtors()">📌 الذمم المستحقة</div><div class="tab" onclick="showTab('archive',this);loadFinancialArchive()">🗄️ الأرشيف المالي</div></div><section id="installments" class="hidden">
 <div class="panel">
  <div class="sectionTitle"><h2>💳 إدارة الأقساط</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" onclick="printOverdueInstallmentCustomers()">🖨️ طباعة المتأخرين</button><button class="btn primary" onclick="loadInstallmentCustomers()">🔄 تحديث</button></div></div>
  <div class="grid3">
@@ -515,7 +515,18 @@ async function saveWalletTx(){
 <div class="panel" style="max-width:1050px;margin:20px auto">
 <div class="sectionTitle"><h2>📄 سند حساب المورد</h2><div><button class="btn primary" onclick="printSupplierStatement()">🖨️ طباعة</button> <button class="btn" onclick="$('supplierStatement').classList.add('hidden')">إغلاق</button></div></div>
 <div id="supplierStatementBody"></div>
-</div></div></main>
+</div></div><section id="archive" class="hidden">
+<div class="panel">
+ <div class="sectionTitle"><div><h2>🗄️ الأرشيف المالي</h2><span class="muted">نسخة تاريخية للقراءة فقط؛ لا تعدّل أو تحذف أي سجل أصلي.</span></div><button class="btn primary" onclick="loadFinancialArchive()">🔄 تحديث الأرشيف</button></div>
+ <div id="financialArchiveSummary" class="kpis" style="margin:12px 0"></div>
+ <div class="grid3">
+  <div class="field"><label>نوع السجلات</label><select id="financialArchiveTable" onchange="loadFinancialArchiveRows()"><option value="">كل الجداول</option></select></div>
+  <div class="field"><label>التصنيف</label><select id="financialArchiveClass" onchange="loadFinancialArchiveRows()"><option value="">الكل</option><option value="legacy">حسابات سابقة</option><option value="protected">رحلة 1/12 والحسابات النشطة</option><option value="review">بحاجة إلى مراجعة</option></select></div>
+ </div>
+ <div id="financialArchiveRows" class="table" style="margin-top:14px"><div class="msg">اضغط تحديث لعرض الأرشيف.</div></div>
+</div>
+</section>
+</main>
 </div>
 <div id="login" class="panel" style="max-width:420px;margin:80px auto"><h2>تسجيل الدخول</h2><input id="email" type="email" placeholder="البريد الإلكتروني" style="width:100%;padding:11px;margin:6px 0"><input id="password" type="password" placeholder="كلمة المرور" style="width:100%;padding:11px;margin:6px 0"><button class="btn primary" style="width:100%;margin-top:8px" onclick="login()">دخول</button><div id="loginMsg"></div></div>
 <script>
@@ -539,15 +550,29 @@ async function loadAll(){
  const withTimeout=(p,ms=15000)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('انتهت مهلة جلب البيانات بعد 15 ثانية')),ms))]);
  const [tx,b,p,pgr,ftp]=await Promise.all([
   withTimeout(db.from('finance_transactions').select('*').order('transaction_date',{ascending:false}).limit(1000)),
-  withTimeout(db.from('bookings').select('id,booking_number,full_name,total_amount,program_id,status').order('created_at',{ascending:false})),
+  withTimeout(db.from('bookings').select('id,booking_number,full_name,total_amount,program_id,status,created_at').order('created_at',{ascending:false})),
   withTimeout(db.from('payments').select('id,booking_id,amount,currency,payment_method,payment_date,reference,notes').order('payment_date',{ascending:false})),
   withTimeout(db.from('programs').select('id,title,departure_date,status,travel_type,currency').order('departure_date',{ascending:false})),
   withTimeout(db.from('finance_transaction_programs').select('*'))
  ]);
- TX=tx.data||[];BOOK=b.data||[];PAY=p.data||[];PROGS=pgr.data||[];FIN_TX_PROGRAMS=ftp.data||[];
+ PROGS=pgr.data||[];FIN_TX_PROGRAMS=ftp.data||[];
+ const allBookings=b.data||[], allPayments=p.data||[], allTransactions=tx.data||[];
+ const oldProgramIds=new Set(PROGS.filter(x=>x.id!==FINANCIAL_PROTECTED_PROGRAM_ID&&(!x.departure_date||x.departure_date<FINANCIAL_CUTOFF)).map(x=>x.id));
+ const activeBookings=allBookings.filter(x=>x.program_id?!oldProgramIds.has(x.program_id):String(x.created_at||'')>=FINANCIAL_CUTOFF);
+ const activeBookingIds=new Set(activeBookings.map(x=>x.id));
+ BOOK=activeBookings;
+ PAY=allPayments.filter(x=>x.booking_id?activeBookingIds.has(x.booking_id):String(x.payment_date||'')>=FINANCIAL_CUTOFF);
+ TX=allTransactions.filter(x=>{
+  const allocations=FIN_TX_PROGRAMS.filter(a=>a.finance_transaction_id===x.id).map(a=>a.program_id);
+  if(allocations.length)return allocations.some(id=>!oldProgramIds.has(id));
+  if(x.program_id)return !oldProgramIds.has(x.program_id);
+  if(x.booking_id)return activeBookingIds.has(x.booking_id);
+  return String(x.transaction_date||'')>=FINANCIAL_CUTOFF;
+ });
  const [sr,wr]=await Promise.all([withTimeout(db.from('suppliers').select('*').order('created_at',{ascending:false})),withTimeout(db.from('supplier_wallet_transactions').select('*').order('transaction_date',{ascending:false}))]);
- SUPPLIERS=sr.data||[];WALLET_TX=wr.data||[];
- fillPrograms();fillSupplierTools();toggleOutSupplier();COMPLETED_PENDING=PROGS.filter(p=>p.status==='full'&&p.departure_date&&p.departure_date<dateToday());renderAll();renderSettlement();
+ SUPPLIERS=sr.data||[];
+ WALLET_TX=(wr.data||[]).filter(x=>x.program_id?!oldProgramIds.has(x.program_id):String(x.transaction_date||'')>=FINANCIAL_CUTOFF);
+ fillPrograms();fillSupplierTools();toggleOutSupplier();COMPLETED_PENDING=PROGS.filter(p=>p.status==='full'&&p.departure_date&&p.departure_date>=FINANCIAL_CUTOFF&&p.departure_date<dateToday());renderAll();renderSettlement();
 }
 function toggleOutSupplier(){
  const isSupplier=$('outCat').value==='supplier_payment';
@@ -630,7 +655,8 @@ function fillPrograms(){
  ['inProgram','outProgram','pilgrimProgramFilter'].forEach(id=>{
   const el=$(id);if(!el)return;
   const cur=el.value,first=id==='pilgrimProgramFilter'?'<option value="">كل الرحلات</option>':'<option value="">بدون رحلة</option>';
-  el.innerHTML=first+PROGS.map(p=>'<option value="'+p.id+'">'+esc(p.title)+' — '+(p.departure_date||'')+'</option>').join('');
+  const activePrograms=PROGS.filter(p=>p.id===FINANCIAL_PROTECTED_PROGRAM_ID||(p.departure_date&&p.departure_date>=FINANCIAL_CUTOFF));
+  el.innerHTML=first+activePrograms.map(p=>'<option value="'+p.id+'">'+esc(p.title)+' — '+(p.departure_date||'')+'</option>').join('');
   el.value=cur;
  });
  renderSharedTripChoices();
@@ -653,7 +679,8 @@ function programNamesForTx(x){
 function renderSharedTripChoices(){
  const el=$('outSharedPrograms');if(!el)return;
  const selected=new Set([...el.querySelectorAll('input[type="checkbox"]:checked')].map(o=>o.value));
- el.innerHTML=PROGS.map(p=>'<label style="display:flex;align-items:center;gap:9px;padding:10px 12px;background:#fff;border:1px solid #d5e0e6;border-radius:10px;cursor:pointer;transition:.15s"><input type="checkbox" value="'+p.id+'" '+(selected.has(p.id)?'checked':'')+' onchange="renderSharedAllocationEditor()" style="width:18px;height:18px;accent-color:#176644"><span><b>'+esc(p.title)+'</b><br><small class="muted">'+esc(p.departure_date||'')+'</small></span></label>').join('')||'<div class="muted">لا توجد رحلات متاحة.</div>';
+ const activePrograms=PROGS.filter(p=>!p.departure_date||p.departure_date>=FINANCIAL_CUTOFF);
+ el.innerHTML=activePrograms.map(p=>'<label style="display:flex;align-items:center;gap:9px;padding:10px 12px;background:#fff;border:1px solid #d5e0e6;border-radius:10px;cursor:pointer;transition:.15s"><input type="checkbox" value="'+p.id+'" '+(selected.has(p.id)?'checked':'')+' onchange="renderSharedAllocationEditor()" style="width:18px;height:18px;accent-color:#176644"><span><b>'+esc(p.title)+'</b><br><small class="muted">'+esc(p.departure_date||'')+'</small></span></label>').join('')||'<div class="muted">لا توجد رحلات متاحة.</div>';
  renderSharedAllocationEditor();
 }
 function syncTripExpenseMode(){
@@ -993,8 +1020,32 @@ function printFilteredBookings(){
  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>نتائج سداد المعتمرين المفلترة</title><style>@page{size:A4 portrait;margin:9mm}*{box-sizing:border-box}html,body{width:100%;font-family:Tahoma,Arial,sans-serif;color:#253746;margin:0}h1{text-align:center;font-size:17px;margin:0 0 5px}.sub{text-align:center;font-size:10px;margin:4px 0 9px}.criteria{border:1px solid #cbd7df;background:#f5f8fa;padding:6px 8px;margin:7px 0;font-size:9px;line-height:1.6;overflow-wrap:anywhere}table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:8.5px}th,td{border:1px solid #9aa9b3;padding:5px 3px;text-align:right;vertical-align:middle;overflow-wrap:anywhere;line-height:1.45}th{background:#edf3f7;font-size:8px}th:nth-child(1),td:nth-child(1){width:5%;text-align:center}th:nth-child(2),td:nth-child(2){width:22%}th:nth-child(3),td:nth-child(3){width:12%;text-align:center}th:nth-child(4),td:nth-child(4){width:17%}th:nth-child(5),td:nth-child(5),th:nth-child(6),td:nth-child(6),th:nth-child(7),td:nth-child(7){width:14.66%;text-align:center;font-variant-numeric:tabular-nums}.totals{margin-top:12px}.totals td{font-weight:bold;background:#f3f6f8}.foot{margin-top:18px;display:flex;justify-content:space-between;font-size:9px}@media print{tr{page-break-inside:avoid}}</style></head><body><h1>قوافل الحرمين — نتائج سداد المعتمرين المفلترة</h1><div class="sub">تاريخ الطباعة: '+esc(new Date().toLocaleDateString('ar-IQ'))+' | عدد المعتمرين: <b>'+arr.length+'</b></div><div class="criteria"><b>معايير التصفية:</b> '+(criteria.join(' | ')||'جميع الحجوزات دون تحديد فلاتر')+'</div><table><thead><tr><th>ت</th><th>اسم المعتمر</th><th>رقم الحجز</th><th>الرحلة</th><th>قيمة الحجز</th><th>المقبوض فعلياً</th><th>المتبقي</th></tr></thead><tbody>'+rows+'</tbody></table><table class="totals"><thead><tr><th colspan="2">ملخص العملة</th><th>إجمالي الحجوزات</th><th>المقبوض</th><th>المتبقي</th></tr></thead><tbody>'+totals+'</tbody></table><div class="foot"><span>إعداد: ____________</span><span>التوقيع: ____________</span></div><script>window.onload=function(){setTimeout(function(){window.print()},250)}<\\/script></body></html>');
  w.document.close();w.focus();
 }
-function renderBookings(){const q=($('pilgrimSearch').value||'').trim().toLowerCase(),pf=$('pilgrimProgramFilter').value,df=$('dueFilter').value,minRaw=$('bookingPriceMin')?.value??'',maxRaw=$('bookingPriceMax')?.value??'',minPrice=minRaw===''?null:Number(minRaw),maxPrice=maxRaw===''?null:Number(maxRaw);let arr=BOOK.filter(b=>{const price=Number(b.total_amount||0);return (!q||(b.full_name||'').toLowerCase().includes(q)||(b.booking_number||'').toLowerCase().includes(q))&&(!pf||b.program_id===pf)&&(minPrice===null||price>=minPrice)&&(maxPrice===null||price<=maxPrice)});arr=arr.filter(b=>{const rem=Math.max(0,Number(b.total_amount||0)-bookingPaid(b.id));return !df||(df==='due'&&rem>0)||(df==='paid'&&rem===0)});const countBox=$('bookingResultCount');if(countBox)countBox.textContent='عدد المعتمرين المشمولين بالنتيجة: '+arr.length+' معتمر';$('bookingRows').innerHTML=arr.map(b=>{const paid=bookingPaid(b.id),rem=Math.max(0,Number(b.total_amount||0)-paid);return '<tr><td><b>'+esc(b.full_name||'—')+'</b><br><span class="pill">'+esc(b.booking_number||'')+'</span></td><td>'+esc(programName(b.program_id))+'</td><td>'+fmt(b.total_amount)+'</td><td class="in">'+fmt(paid)+'</td><td class="'+(rem?'out':'in')+'">'+fmt(rem)+'</td><td><button class="btn primary" onclick="payBooking(\''+b.id+'\')">قبض دفعة</button></td></tr>'}).join('')||'<tr><td colspan="6">لا توجد نتائج</td></tr>'}
-async function payBooking(id){const b=BOOK.find(x=>x.id===id);if(!b)return;const rem=Math.max(0,Number(b.total_amount||0)-bookingPaid(id));const amount=prompt('المتبقي: '+fmt(rem)+'\nأدخل المبلغ المقبوض فعليًا:');if(amount===null)return;const n=Number(amount);if(!n||n<=0||n>rem){alert('المبلغ غير صحيح.');return}const r=await db.from('payments').insert({booking_id:id,amount:n,currency:'IQD',payment_method:'cash',payment_date:new Date().toISOString()});if(r.error){alert(r.error.message);return}await loadAll();alert('تم تسجيل القبض وإضافته لصندوق الوارد.')}
+function renderBookings(){const q=($('pilgrimSearch').value||'').trim().toLowerCase(),pf=$('pilgrimProgramFilter').value,df=$('dueFilter').value,minRaw=$('bookingPriceMin')?.value??'',maxRaw=$('bookingPriceMax')?.value??'',minPrice=minRaw===''?null:Number(minRaw),maxPrice=maxRaw===''?null:Number(maxRaw);let arr=BOOK.filter(b=>{const price=Number(b.total_amount||0);return (!q||(b.full_name||'').toLowerCase().includes(q)||(b.booking_number||'').toLowerCase().includes(q))&&(!pf||b.program_id===pf)&&(minPrice===null||price>=minPrice)&&(maxPrice===null||price<=maxPrice)});arr=arr.filter(b=>{const rem=Math.max(0,Number(b.total_amount||0)-bookingPaid(b.id));return !df||(df==='due'&&rem>0)||(df==='paid'&&rem===0)});const countBox=$('bookingResultCount');if(countBox)countBox.textContent='عدد المعتمرين المشمولين بالنتيجة: '+arr.length+' معتمر';$('bookingRows').innerHTML=arr.map(b=>{const paid=bookingPaid(b.id),rem=Math.max(0,Number(b.total_amount||0)-paid);return '<tr><td><b>'+esc(b.full_name||'—')+'</b><br><span class="pill">'+esc(b.booking_number||'')+'</span></td><td>'+esc(programName(b.program_id))+'</td><td>'+fmt(b.total_amount)+'</td><td class="in">'+fmt(paid)+'</td><td class="'+(rem?'out':'in')+'">'+fmt(rem)+'</td><td><button class="btn primary" onclick="payBooking(\''+b.id+'\')">قبض دفعة</button> <button class="btn" onclick="manageBookingPayments(&quot;'+b.id+'&quot;)">تصحيح القبوض</button></td></tr>'}).join('')||'<tr><td colspan="6">لا توجد نتائج</td></tr>'}
+async function manageBookingPayments(id){
+ const b=BOOK.find(x=>x.id===id);if(!b)return;
+ const r=await db.from('payments').select('id,amount,currency,payment_method,payment_date,notes,receipt_number').eq('booking_id',id).order('payment_date',{ascending:true});
+ if(r.error)return alert('تعذر تحميل قبضات المعتمر: '+r.error.message);
+ const rows=r.data||[];
+ if(!rows.length)return alert('لا توجد قبضات مسجلة لهذا المعتمر.');
+ const list=rows.map((p,i)=>(i+1)+') '+fmt(p.amount)+' '+(p.currency||'IQD')+' — '+fmtDate(p.payment_date)+' — '+(p.payment_method||'بدون طريقة')).join('\n');
+ const chosen=prompt('قبضات '+(b.full_name||'المعتمر')+':\n'+list+'\n\nأدخل رقم الدفعة التي تريد تصحيحها:');
+ if(chosen===null)return;
+ const n=Number(chosen);if(!Number.isInteger(n)||n<1||n>rows.length)return alert('رقم الدفعة غير صحيح.');
+ const p=rows[n-1];
+ const amount=prompt('المبلغ المسجل: '+fmt(p.amount)+' '+(p.currency||'IQD')+'\nأدخل المبلغ الصحيح: ',String(p.amount));
+ if(amount===null)return;
+ const next=Number(amount);if(!Number.isFinite(next)||next<0)return alert('أدخل مبلغاً صحيحاً ولا تستخدم قيمة سالبة.');
+ if(next===Number(p.amount))return alert('المبلغ الجديد مطابق للمبلغ المسجل.');
+ const reason=prompt('اذكر سبب تصحيح مبلغ القبض (إلزامي):');
+ if(reason===null)return;
+ if(!reason.trim())return alert('سبب التصحيح مطلوب.');
+ if(!confirm('تأكيد تصحيح القبض من '+fmt(p.amount)+' إلى '+fmt(next)+'؟\nسيتم تحديث رصيد المعتمر والصندوق وسجل الأقساط المرتبط.'))return;
+ const upd=await db.rpc('correct_booking_payment_amount',{p_payment_id:p.id,p_new_amount:next,p_reason:reason.trim()});
+ if(upd.error){alert('تعذر تصحيح القبض: '+upd.error.message);return}
+ await loadAll();
+ alert('تم تصحيح مبلغ القبض بنجاح.\nالمبلغ السابق: '+fmt(p.amount)+'\nالمبلغ الجديد: '+fmt(next)+'\nالمتبقي الجديد: '+fmt(upd.data?.booking_remaining||0));
+}
+async function payBooking(id){const b=BOOK.find(x=>x.id===id);if(!b)return;const program=PROGRAMS.find(x=>x.id===b.program_id);const currency=program?.currency||'USD';const rem=Math.max(0,Number(b.total_amount||0)-bookingPaid(id));const amount=prompt('المتبقي: '+fmt(rem)+' '+currency+'\nأدخل المبلغ المقبوض فعليًا ('+currency+'):');if(amount===null)return;const n=Number(amount);if(!n||n<=0||n>rem){alert('المبلغ غير صحيح.');return}const r=await db.from('payments').insert({booking_id:id,amount:n,currency,payment_method:'cash',payment_date:new Date().toISOString()});if(r.error){alert(r.error.message);return}await loadAll();alert('تم تسجيل القبض وإضافته لصندوق الوارد بعملة البرنامج ('+currency+').')}
 async function addManual(direction){
  const pre=direction==='in'?'in':'out',amount=Number($(pre+'Amount').value);
  if(!amount||amount<=0){alert('أدخل مبلغًا صحيحًا');return}
@@ -1274,7 +1325,8 @@ async function loadCustomerInvoices(){
  box.innerHTML='<tr><td colspan="10" style="text-align:center;padding:20px">جاري تحميل المستحقات...</td></tr>';
  const r=await db.from('customer_invoices').select('*,suppliers(name)').order('issued_at',{ascending:false});
  if(r.error){box.innerHTML='<tr><td colspan="10" class="out">تعذر تحميل الفواتير: '+esc(r.error.message)+'</td></tr>';return}
- const rows=r.data||[];
+ const rows=(r.data||[]).filter(x=>String(x.issued_at||'')>=FINANCIAL_CUTOFF);
+ const displayRows=rows;
  const totalsByCur={};
  rows.forEach(x=>{
    if(x.status==='cancelled')return;
@@ -1289,10 +1341,11 @@ async function loadCustomerInvoices(){
  sum.innerHTML=currencyCards+
  '<div class="kpi" style="background:#fff;color:var(--text);border:1px solid var(--line)"><small>فواتير مسددة</small><b>'+rows.filter(x=>x.status==='paid').length+'</b></div>'+
  '<div class="kpi" style="background:#fff;color:var(--text);border:1px solid var(--line)"><small>عدد الفواتير</small><b>'+rows.length+'</b></div>';
- box.innerHTML=rows.map(x=>{
+ box.innerHTML=displayRows.map(x=>{
+   const isReview=String(x.issued_at||'')<FINANCIAL_CUTOFF;
    const rem=Math.max(0,Number(x.amount||0)-Number(x.paid_amount||0)),cur=x.currency||'IQD';
-   const label=x.status==='paid'?'مدفوعة':x.status==='partial'?'مدفوعة جزئيًا':x.status==='cancelled'?'ملغاة':'غير مدفوعة';
-   return '<tr><td><b>'+esc(x.invoice_number)+'</b></td><td>'+esc(x.buyer_name||'—')+'<br><span class="pill">'+esc(x.buyer_type||'عميل')+'</span></td><td>'+esc(x.service_description||'—')+'</td><td>'+esc(x.suppliers?.name||'—')+'</td><td><b>'+fmt(x.amount)+' '+esc(cur)+'</b></td><td class="in">'+fmt(x.paid_amount||0)+' '+esc(cur)+'</td><td class="'+(rem?'out':'in')+'"><b>'+fmt(rem)+' '+esc(cur)+'</b></td><td><span class="invoice-status invoice-'+esc(x.status)+'">'+label+'</span></td><td>'+fmtDate(x.issued_at)+'</td><td><button class="btn" onclick="showCustomerInvoice(\''+x.id+'\')">📄 فتح</button> <button class="btn gold" onclick="editCustomerInvoice(\''+x.id+'\')">✏️ تعديل</button> '+(x.status!=='paid'&&x.status!=='cancelled'?'<button class="btn green" onclick="registerCustomerInvoicePayment(\''+x.id+'\')">💳 قبض</button>':'')+'</td></tr>';
+   const label=isReview?'بحاجة لتحديد الرحلة':x.status==='paid'?'مدفوعة':x.status==='partial'?'مدفوعة جزئيًا':x.status==='cancelled'?'ملغاة':'غير مدفوعة';
+   return '<tr'+(isReview?' style="background:#fff9e9"':'')+'><td><b>'+esc(x.invoice_number)+'</b></td><td>'+esc(x.buyer_name||'—')+'<br><span class="pill">'+esc(x.buyer_type||'عميل')+'</span></td><td>'+esc(x.service_description||'—')+'</td><td>'+esc(x.suppliers?.name||'—')+'</td><td><b>'+fmt(x.amount)+' '+esc(cur)+'</b></td><td class="in">'+fmt(x.paid_amount||0)+' '+esc(cur)+'</td><td class="'+(rem?'out':'in')+'"><b>'+fmt(rem)+' '+esc(cur)+'</b></td><td><span class="invoice-status invoice-'+esc(x.status)+'">'+label+'</span></td><td>'+fmtDate(x.issued_at)+'</td><td><button class="btn" onclick="showCustomerInvoice(\''+x.id+'\')">📄 فتح</button> '+(isReview?'': '<button class="btn gold" onclick="editCustomerInvoice(\''+x.id+'\')">✏️ تعديل</button> '+(x.status!=='paid'&&x.status!=='cancelled'?'<button class="btn green" onclick="registerCustomerInvoicePayment(\''+x.id+'\')">💳 قبض</button>':''))+'</td></tr>';
  }).join('')||'<tr><td colspan="10" style="text-align:center;padding:20px">لا توجد فواتير مستحقات.</td></tr>';
 }
 async function showCustomerInvoice(id){
@@ -1367,7 +1420,10 @@ async function loadInstallmentCustomers(){
    db.from('payments').select('id,booking_id,amount,currency,payment_method,payment_date,notes').order('payment_date',{ascending:false})
   ]);
   if(ir.error)throw ir.error;if(pr.error)throw pr.error;if(br.error)throw br.error;if(pm.error)throw pm.error;
-  const plans=ir.data||[], pilgrims=pr.data||[], bookings=br.data||[], payments=pm.data||[];
+  const oldIds=new Set(PROGS.filter(p=>p.id!==FINANCIAL_PROTECTED_PROGRAM_ID&&(!p.departure_date||p.departure_date<FINANCIAL_CUTOFF)).map(p=>p.id));
+  const bookings=(br.data||[]).filter(b=>b.program_id?!oldIds.has(b.program_id):String(b.created_at||'')>=FINANCIAL_CUTOFF);
+  const activeIds=new Set(bookings.map(b=>b.id));
+  const plans=(ir.data||[]).filter(x=>activeIds.has(x.booking_id)), pilgrims=(pr.data||[]).filter(x=>activeIds.has(x.booking_id)), payments=(pm.data||[]).filter(x=>activeIds.has(x.booking_id));
   const map={};
   plans.forEach(x=>{if(!map[x.booking_id])map[x.booking_id]={plans:[],paid:0};map[x.booking_id].plans.push(x);});
   payments.forEach(x=>{if(map[x.booking_id])map[x.booking_id].paid+=Number(x.amount||0);});
@@ -1467,9 +1523,12 @@ async function loadDebtors(){
    db.from('payments').select('id,booking_id,amount,currency,payment_method,payment_date,notes').order('payment_date',{ascending:false})
   ]);
   if(br.error)throw br.error;if(pm.error)throw pm.error;
-  const paid={};(pm.data||[]).forEach(x=>paid[x.booking_id]=(paid[x.booking_id]||0)+Number(x.amount||0));
-  DEBTORS=(br.data||[]).map(b=>({...b,paid:paid[b.id]||0,remaining:Math.max(Number(b.total_amount||0)-(paid[b.id]||0),0)})).filter(x=>x.remaining>0);
-  const sel=$('debtProgram');if(sel){const old=sel.value;sel.innerHTML='<option value="">كل الرحلات</option>'+PROGS.map(p=>'<option value="'+p.id+'">'+esc(p.title)+'</option>').join('');sel.value=old;}
+  const oldIds=new Set(PROGS.filter(p=>p.departure_date&&p.departure_date<FINANCIAL_CUTOFF).map(p=>p.id));
+  const active=(br.data||[]).filter(b=>b.program_id?!oldIds.has(b.program_id):String(b.created_at||'')>=FINANCIAL_CUTOFF);
+  const activeIds=new Set(active.map(b=>b.id));
+  const paid={};(pm.data||[]).filter(x=>activeIds.has(x.booking_id)).forEach(x=>paid[x.booking_id]=(paid[x.booking_id]||0)+Number(x.amount||0));
+  DEBTORS=active.map(b=>({...b,paid:paid[b.id]||0,remaining:Math.max(Number(b.total_amount||0)-(paid[b.id]||0),0)})).filter(x=>x.remaining>0);
+  const sel=$('debtProgram');if(sel){const old=sel.value;sel.innerHTML='<option value="">كل الرحلات</option>'+PROGS.filter(p=>!p.departure_date||p.departure_date>=FINANCIAL_CUTOFF).map(p=>'<option value="'+p.id+'">'+esc(p.title)+'</option>').join('');sel.value=old;}
   renderDebtors();
  }catch(e){box.innerHTML='<div class="msg err">تعذر جلب الذمم: '+esc(e?.message||e)+'</div>'}
 }
@@ -1481,6 +1540,36 @@ function renderDebtors(){
  $('debtSummary').innerHTML='<div class="kpi"><span>عدد المديونين</span><b>'+a.length+'</b></div><div class="kpi"><span>إجمالي الحجوزات</span><b>'+fmt(total)+'</b></div><div class="kpi"><span>المدفوع</span><b>'+fmt(paid)+'</b></div><div class="kpi"><span>إجمالي المتبقي</span><b>'+fmt(rem)+'</b></div>';
  $('debtRows').innerHTML='<table><thead><tr><th>المعتمر</th><th>الرحلة</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+
  (a.map(x=>'<tr><td><b>'+esc(x.full_name||'—')+'</b><br><small>'+esc(x.booking_number||'')+'</small></td><td>'+esc(programName(x.program_id))+'</td><td>'+fmt(x.total_amount)+'</td><td>'+fmt(x.paid)+'</td><td><b style="color:#a33">'+fmt(x.remaining)+'</b></td><td>'+((x.paid>0)?'🟠 جزئي':'🔴 غير مسدد')+'</td><td><button class="btn primary" onclick="payBooking(\''+x.id+'\')">💰 تسجيل دفعة</button></td></tr>').join('')||'<tr><td colspan="7">لا توجد ذمم مستحقة.</td></tr>')+'</tbody></table>';
+}
+const FINANCIAL_CUTOFF='2026-12-01';
+const FINANCIAL_PROTECTED_PROGRAM_ID='d05cfb1f-e79d-4c84-b9fc-32b0f68ed6d4';
+let FINANCIAL_ARCHIVE_BATCH=null;
+async function loadFinancialArchive(){
+ const box=$('financialArchiveSummary');if(!box)return;
+ box.innerHTML='<div class="msg">جاري تحميل الأرشيف...</div>';
+ const r=await db.rpc('get_financial_archive_batches');
+ if(r.error){box.innerHTML='<div class="msg err">تعذر تحميل الأرشيف: '+esc(r.error.message)+'</div>';return}
+ const batches=Array.isArray(r.data)?r.data:[];
+ FINANCIAL_ARCHIVE_BATCH=batches[0]||null;
+ if(!FINANCIAL_ARCHIVE_BATCH){box.innerHTML='<div class="msg">لا توجد نسخ أرشيف محفوظة.</div>';return}
+ const c=FINANCIAL_ARCHIVE_BATCH.classification_counts||{};
+ box.innerHTML='<div class="kpi"><small>إجمالي السجلات المحفوظة</small><b>'+fmt(Object.values(FINANCIAL_ARCHIVE_BATCH.row_counts||{}).reduce((a,b)=>a+Number(b||0),0))+'</b></div><div class="kpi"><small>الحسابات السابقة</small><b>'+fmt(c.legacy||0)+'</b></div><div class="kpi"><small>الحسابات المحمية</small><b>'+fmt(c.protected||0)+'</b></div><div class="kpi"><small>بحاجة إلى مراجعة</small><b>'+fmt(c.review||0)+'</b></div><div class="msg">الفاصل المالي: '+esc(FINANCIAL_ARCHIVE_BATCH.cutoff_date)+' — حالة النسخة: '+esc(FINANCIAL_ARCHIVE_BATCH.status)+' — عرض للقراءة فقط</div>';
+ const sel=$('financialArchiveTable'), old=sel.value;
+ const tables=Object.keys(FINANCIAL_ARCHIVE_BATCH.row_counts||{});
+ sel.innerHTML='<option value="">كل الجداول</option>'+tables.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
+ if(tables.includes(old))sel.value=old;
+ await loadFinancialArchiveRows();
+}
+async function loadFinancialArchiveRows(){
+ if(!FINANCIAL_ARCHIVE_BATCH)return;
+ const box=$('financialArchiveRows');box.innerHTML='<div class="msg">جاري جلب السجلات...</div>';
+ const table=$('financialArchiveTable').value||null,cl=$('financialArchiveClass').value||null;
+ const r=await db.rpc('get_financial_archive_rows',{p_batch_id:FINANCIAL_ARCHIVE_BATCH.id,p_table_name:table,p_classification:cl,p_limit:250});
+ if(r.error){box.innerHTML='<div class="msg err">'+esc(r.error.message)+'</div>';return}
+ const rows=Array.isArray(r.data)?r.data:[];
+ const label={legacy:'حساب سابق',protected:'حساب محمي / نشط',review:'بحاجة إلى مراجعة'};
+ box.innerHTML='<div class="muted" style="margin:8px 0">يعرض حتى 250 سجلًا في كل طلب. البيانات الأصلية لم تتغير.</div><table><thead><tr><th>الجدول</th><th>التصنيف</th><th>المعرّف</th><th>ملخص السجل</th></tr></thead><tbody>'+
+ (rows.map(x=>{const d=x.row_data||{},summary=d.full_name||d.description||d.buyer_name||d.invoice_number||d.booking_number||d.title||d.transaction_type||d.category||'سجل محفوظ';return '<tr><td>'+esc(x.table_name)+'</td><td>'+esc(label[x.classification]||x.classification)+'</td><td><small>'+esc(x.source_id)+'</small></td><td>'+esc(summary)+'<br><small>'+esc(d.transaction_date||d.payment_date||d.issued_at||d.created_at||'')+'</small></td></tr>'}).join('')||'<tr><td colspan="4">لا توجد سجلات مطابقة.</td></tr>')+'</tbody></table>';
 }
 function showTab(id,el){document.querySelectorAll('main section[id]').forEach(s=>s.classList.add('hidden'));$(id).classList.remove('hidden');document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');if(id==='receivables')loadCustomerInvoices();if(id==='installments')loadInstallmentCustomers();if(id==='debts')loadDebtors()}
 function programName(id){const p=PROGS.find(x=>x.id===id);return p?p.title:'—'}function fmtDate(v){return v?new Date(v).toLocaleDateString('ar-IQ'):''}function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
