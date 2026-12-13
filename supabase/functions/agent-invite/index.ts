@@ -14,23 +14,48 @@ async function sendZohoMail(to: string, subject: string, html: string) {
   const refreshToken = Deno.env.get("ZOHO_REFRESH_TOKEN") || "";
   if (!clientId || !clientSecret || !refreshToken) throw new Error("Zoho OAuth secrets are missing");
 
-  const tokenUrl = new URL("https://accounts.zoho.com/oauth/v2/token");
-  tokenUrl.searchParams.set("grant_type", "refresh_token");
-  tokenUrl.searchParams.set("refresh_token", refreshToken);
-  tokenUrl.searchParams.set("client_id", clientId);
-  tokenUrl.searchParams.set("client_secret", clientSecret);
-  const tokenResponse = await fetch(tokenUrl.toString(), { method: "POST", headers: { Accept: "application/json" } });
-  const tokenRaw = await tokenResponse.text();
-  let tokenData: any = {};
-  try { tokenData = JSON.parse(tokenRaw); } catch { tokenData = {}; }
-  if (!tokenResponse.ok || !tokenData.access_token) {
-    const detail = String(tokenData.error || tokenData.error_description || tokenRaw || "empty response")
-      .replace(/(access_token|refresh_token|client_secret)\\s*[:=]\\s*[^,\\s}]+/gi, "$1=[redacted]")
-      .slice(0, 500);
-    throw new Error("Zoho OAuth token exchange failed (HTTP " + tokenResponse.status + "): " + detail);
+  const configuredDc = (Deno.env.get("ZOHO_ACCOUNTS_SERVER") || "").replace(/\\/$/, "");
+  const dc = [
+    configuredDc,
+    "https://accounts.zoho.com",
+    "https://accounts.zoho.eu",
+    "https://accounts.zoho.in",
+    "https://accounts.zoho.sa",
+    "https://accounts.zoho.ae",
+    "https://accounts.zoho.com.au",
+    "https://accounts.zoho.jp",
+    "https://accounts.zohocloud.ca",
+    "https://accounts.zoho.com.cn",
+    "https://accounts.zoho.uk"
+  ].filter((v, i, arr) => v && arr.indexOf(v) === i);
+
+  let tokenData: any = null;
+  let apiBase = "https://mail.zoho.com";
+  const errors: string[] = [];
+  for (const base of dc) {
+    const u = new URL(base + "/oauth/v2/token");
+    u.searchParams.set("grant_type", "refresh_token");
+    u.searchParams.set("refresh_token", refreshToken);
+    u.searchParams.set("client_id", clientId);
+    u.searchParams.set("client_secret", clientSecret);
+    const r = await fetch(u.toString(), {
+      method: "POST",
+      headers: { Accept: "application/json", "User-Agent": "Qawafel-Haramain-Zoho-Mail/1.3" }
+    });
+    const raw = await r.text();
+    let j: any = null;
+    try { j = JSON.parse(raw); } catch {}
+    if (r.ok && j?.access_token) {
+      tokenData = j;
+      apiBase = String(j.api_domain || apiBase).replace(/\\/$/, "");
+      break;
+    }
+    errors.push(new URL(base).hostname + ":" + r.status + ":" + String(j?.error || raw.slice(0, 100)).replace(/\\s+/g, " "));
+  }
+  if (!tokenData?.access_token) {
+    throw new Error("Zoho OAuth failed across data centers: " + errors.join(" | ").slice(0, 700));
   }
 
-  const apiBase = "https://mail.zoho.com";
   const authHeaders = { Authorization: "Zoho-oauthtoken " + String(tokenData.access_token), Accept: "application/json" };
   const accountsResponse = await fetch(apiBase + "/api/accounts", { headers: authHeaders });
   const accountsData = await accountsResponse.json().catch(() => ({}));
