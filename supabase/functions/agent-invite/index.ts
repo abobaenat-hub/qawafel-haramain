@@ -89,10 +89,18 @@ Deno.serve(async (req: Request) => {
 
     if (body.action === "test_zoho") {
       if (!caller.email) throw new Error("تعذر تحديد بريد الموظف الحالي.");
-      await sendZohoMail(caller.email, "اختبار بريد قوافل الحرمين", welcomeHtml(caller.email, true));
-      return new Response(JSON.stringify({ ok: true, test_email_sent: true, to: caller.email, from: "business@qawafialharamainiq.com" }), {
-        status: 200, headers: { ...cors, "Content-Type": "application/json" },
-      });
+      try {
+        const sent = await sendZohoMail(caller.email, "اختبار بريد قوافل الحرمين", welcomeHtml(caller.email, true));
+        return new Response(JSON.stringify({ ok: true, test_email_sent: true, to: caller.email, from: "business@qawafialharamainiq.com", message_id: sent.messageId }), {
+          status: 200, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      } catch (mailError) {
+        const diagnostic = mailError instanceof Error ? mailError.message : String(mailError);
+        console.error("Zoho test email diagnostic:", diagnostic);
+        return new Response(JSON.stringify({ ok: false, error: "فشل إرسال البريد التجريبي", diagnostic }), {
+          status: 200, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
     }
     const agentId = String(body.agent_id || "").trim();
     if (!agentId) throw new Error("معرّف المتعهد مطلوب.");
