@@ -66,18 +66,21 @@ function openNewGroup(){activeGroup=null;activeDraftId=null;$('bookingTitle').te
 function openAddToGroup(g){activeGroup=g;$('bookingTitle').textContent='إضافة جواز إلى الحجز الجماعي';$('bookingForm').classList.remove('hidden');$('groupActions').removeAttribute('class');$('groupActions').className='group-actions';$('groupActions').classList.remove('hidden');$('groupSummary').classList.remove('hidden');$('bProgram').disabled=true;$('bProgram').value=g.package_id||g.program_id;resetPilgrimForm();$('bProgram').disabled=true;updateGroupSummary(g);bookingMsg('ارفع صورة الجواز فقط. قوافل الحرمين تتولى بقية البيانات.');$('bookingModal').classList.add('show')}
 function openPayment(){if(!activeGroup)return;const max=Number(activeGroup.remaining_amount||0);const val=prompt('أدخل مبلغ الدفعة للحجز الجماعي (المتبقي '+money(max)+')');if(val===null)return;const amount=Number(val);if(!Number.isFinite(amount)||amount<=0)return alert('أدخل مبلغاً صحيحاً.');if(amount>max)return alert('المبلغ أكبر من المتبقي على الحجز.');db.rpc('agent_record_group_payment',{p_booking_id:activeGroup.booking_id,p_amount:amount,p_description:'دفعة من الشريك'}).then(r=>{if(r.error)return alert(r.error.message);if(!r.data?.ok)return alert('تعذر تسجيل الدفعة.');activeGroup.paid_amount=r.data.paid_amount;activeGroup.remaining_amount=r.data.remaining_amount;updateGroupSummary(activeGroup);bookingMsg('تم تسجيل الدفعة بنجاح.');boot()})}
 $('addGroup').onclick=openNewGroup;let selectedDraftForConversion=null;
-function draftPriceOptions(selected){return '<option value="">اختر البرنامج / الباقة</option>'+currentPricing.map((x,i)=>{const p=x.program||{},k=x.package||{};return '<option value="'+i+'" '+(String(selected)===String(i)?'selected':'')+'>'+esc(p.title||'برنامج عمرة')+(x.package_id?' — '+esc(k.name||'الباقة'):' — السعر العام')+' — '+money(x.agent_price)+' للفرد</option>'}).join('')}
+function draftPriceOptions(selected){return '<option value="">اختر البرنامج / الباقة</option>'+currentPricing.map((x,i)=>{const p=x.program||{},k=x.package||{};return '<option value="'+i+'" '+(String(selected)===String(i)?'selected':'')+'>'+esc(p.title||'برنامج عمرة')+(x.package_id?' — '+esc(k.name||'الباقة'):' — السعر العام')+' — '+moneyIn(x.agent_price,p.currency)+' للفرد</option>'}).join('')}
 function updateDraftAssignmentSummary(){
  const d=selectedDraftForConversion;if(!d)return;
  const rows=[...$('draftAssignments').querySelectorAll('[data-draft-assignment]')];
- const totals=new Map();let sum=0,missing=0;
- rows.forEach(row=>{const idx=Number(row.dataset.draftAssignment),v=row.querySelector('select').value;if(v===''){missing++;return}
- const x=currentPricing[Number(v)];if(!x){missing++;return}const p=x.program||{},k=x.package||{},key=x.program_id+'|'+(x.package_id||'');
- const old=totals.get(key)||{name:(p.title||'برنامج')+(x.package_id?' — '+(k.name||'باقة'):' — السعر العام'),qty:0,price:Number(x.agent_price||0)};
- old.qty++;totals.set(key,old);sum+=Number(x.agent_price||0);
+ const totals=new Map();let missing=0;
+ rows.forEach(row=>{const v=row.querySelector('select').value;if(v===''){missing++;return}
+ const x=currentPricing[Number(v)];if(!x){missing++;return}
+ const p=x.program||{},k=x.package||{},cur=String(p.currency||'IQD').toUpperCase(),key=x.program_id+'|'+(x.package_id||'');
+ const old=totals.get(key)||{name:(p.title||'برنامج')+(x.package_id?' — '+(k.name||'باقة'):' — السعر العام'),qty:0,price:Number(x.agent_price||0),currency:cur};
+ old.qty++;totals.set(key,old);
  });
+ const currencyTotals=new Map();
+ for(const x of totals.values())currencyTotals.set(x.currency,(currencyTotals.get(x.currency)||0)+(x.qty*x.price));
  $('draftProgramDetails').classList.remove('hidden');
- $('draftProgramDetails').innerHTML=[...totals.values()].map(x=>esc(x.name)+': '+x.qty+' × '+money(x.price)+' = <b>'+money(x.qty*x.price)+'</b>').join('<br>')+'<hr>الإجمالي: <b>'+money(sum)+'</b>'+(missing?' — غير محدد: '+missing:'');
+ $('draftProgramDetails').innerHTML=[...totals.values()].map(x=>esc(x.name)+': '+x.qty+' × '+moneyIn(x.price,x.currency)+' = <b>'+moneyIn(x.qty*x.price,x.currency)+'</b>').join('<br>')+'<hr>'+[...currencyTotals.entries()].map(([cur,total])=>'الإجمالي بعملة '+esc(currencyCode(cur))+': <b>'+moneyIn(total,cur)+'</b>').join('<br>')+(missing?' — غير محدد: '+missing:'');
 }
 function openDraftConvert(d){
  selectedDraftForConversion=d;
@@ -106,8 +109,9 @@ $('confirmDraftConvert').onclick=async()=>{
  const missing=assignments.findIndex(x=>!x.program_id);
  if(missing>=0){$('draftConvertError').textContent='يرجى اختيار باقة للمعتمر: '+(selectedDraftForConversion.pilgrims[missing]?.full_name||('رقم '+(missing+1)));$('draftConvertError').classList.remove('hidden');return}
  pendingDraftAssignments=assignments;
- const total=assignments.reduce((s,a)=>{const row=rows[a.index],x=currentPricing[Number(row.querySelector('select').value)];return s+Number(x?.agent_price||0)},0);
- $('draftFinalConfirmSummary').innerHTML='<b>رقم الحجز الأولي:</b> '+esc(selectedDraftForConversion.draft_number)+'<br><b>عدد المعتمرين:</b> '+assignments.length+'<br><b>الإجمالي المعتمد:</b> '+money(total)+'<hr>'+assignments.map(a=>{const row=rows[a.index],x=currentPricing[Number(row.querySelector('select').value)],p=selectedDraftForConversion.pilgrims[a.index];return '<div style="padding:5px 0;border-bottom:1px solid #e4e9ed"><b>'+esc(p.full_name||'معتمر')+'</b><div style="font-size:12px;color:#617383">'+esc((x?.program?.title||'برنامج')+(x?.package_id?' — '+(x?.package?.name||'باقة'):' — السعر العام'))+' | '+money(x?.agent_price)+' للفرد</div></div>'}).join('');
+ const currencyTotals=new Map();
+ assignments.forEach(a=>{const row=rows[a.index],x=currentPricing[Number(row.querySelector('select').value)],cur=String(x?.program?.currency||'IQD').toUpperCase();currencyTotals.set(cur,(currencyTotals.get(cur)||0)+Number(x?.agent_price||0))});
+ $('draftFinalConfirmSummary').innerHTML='<b>رقم الحجز الأولي:</b> '+esc(selectedDraftForConversion.draft_number)+'<br><b>عدد المعتمرين:</b> '+assignments.length+'<br><b>الإجمالي المعتمد:</b><br>'+[...currencyTotals.entries()].map(([cur,total])=>'<b>'+moneyIn(total,cur)+'</b>').join('<br>')+'<hr>'+assignments.map(a=>{const row=rows[a.index],x=currentPricing[Number(row.querySelector('select').value)],p=selectedDraftForConversion.pilgrims[a.index];return '<div style="padding:5px 0;border-bottom:1px solid #e4e9ed"><b>'+esc(p.full_name||'معتمر')+'</b><div style="font-size:12px;color:#617383">'+esc((x?.program?.title||'برنامج')+(x?.package_id?' — '+(x?.package?.name||'باقة'):' — السعر العام'))+' | '+moneyIn(x?.agent_price,x?.program?.currency)+'</div></div>'}).join('');
  $('draftFinalConfirmModal').classList.add('show');
 };
 $('approveDraftFinalConfirm').onclick=async()=>{
