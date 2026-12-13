@@ -7,6 +7,65 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+
+async function sendZohoMail(to: string, subject: string, html: string) {
+  const clientId = Deno.env.get("ZOHO_CLIENT_ID") || "";
+  const clientSecret = Deno.env.get("ZOHO_CLIENT_SECRET") || "";
+  const refreshToken = Deno.env.get("ZOHO_REFRESH_TOKEN") || "";
+  if (!clientId || !clientSecret || !refreshToken) throw new Error("Zoho OAuth secrets are missing");
+
+  const tokenUrl = new URL("https://accounts.zoho.com/oauth/v2/token");
+  tokenUrl.searchParams.set("grant_type", "refresh_token");
+  tokenUrl.searchParams.set("refresh_token", refreshToken);
+  tokenUrl.searchParams.set("client_id", clientId);
+  tokenUrl.searchParams.set("client_secret", clientSecret);
+  const tokenResponse = await fetch(tokenUrl.toString(), { method: "POST", headers: { Accept: "application/json" } });
+  const tokenData = await tokenResponse.json().catch(() => ({}));
+  if (!tokenResponse.ok || !tokenData.access_token) {
+    throw new Error("Zoho OAuth token exchange failed: " + String(tokenData.error || tokenResponse.status));
+  }
+
+  const apiBase = "https://mail.zoho.com";
+  const authHeaders = { Authorization: "Zoho-oauthtoken " + String(tokenData.access_token), Accept: "application/json" };
+  const accountsResponse = await fetch(apiBase + "/api/accounts", { headers: authHeaders });
+  const accountsData = await accountsResponse.json().catch(() => ({}));
+  if (!accountsResponse.ok) throw new Error("Zoho account lookup failed: " + accountsResponse.status);
+  const mailbox = (accountsData.data || []).find((x: any) =>
+    [x.primaryEmailAddress, x.mailboxAddress, x.emailAddress].some((v: any) =>
+      String(v || "").toLowerCase() === "business@qawafialharamainiq.com"
+    )
+  );
+  const accountId = mailbox?.accountId ?? mailbox?.account_id ?? mailbox?.id;
+  if (!accountId) throw new Error("Zoho sender mailbox was not found");
+
+  const sendResponse = await fetch(apiBase + "/api/accounts/" + encodeURIComponent(String(accountId)) + "/messages", {
+    method: "POST",
+    headers: { ...authHeaders, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      fromAddress: "business@qawafialharamainiq.com",
+      toAddress: to,
+      subject,
+      content: html,
+      mailFormat: "html",
+      askReceipt: "no"
+    })
+  });
+  const sendData = await sendResponse.json().catch(() => ({}));
+  if (!sendResponse.ok || (sendData.status?.code && Number(sendData.status.code) !== 200)) {
+    throw new Error("Zoho send failed: " + String(sendData.status?.description || sendResponse.status));
+  }
+  return { messageId: sendData.data?.messageId || null };
+}
+
+function welcomeHtml(name: string, isTest = false) {
+  const safeName = String(name || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+  const title = isTest ? "اختبار اتصال البريد الإلكتروني" : "مرحباً بك في شبكة شركاء قوافل الحرمين";
+  const body = isTest
+    ? "هذه رسالة تجريبية للتأكد من أن منصة قوافل الحرمين تستطيع الإرسال من بريدها الرسمي."
+    : "تم إرسال رسالة منفصلة إلى بريدك الإلكتروني تتضمن رابط تفعيل حسابك. يرجى فتح رسالة التفعيل وإكمال إعداد كلمة المرور.";
+  return `<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;background:#f4f5f6;font-family:Tahoma,Arial,sans-serif;color:#253746;padding:28px"><div style="max-width:620px;margin:auto;background:#fff;border:1px solid #e3e9ee;border-radius:14px;overflow:hidden"><div style="background:#182b3f;color:#fff;padding:24px;text-align:center"><div style="font-size:22px;font-weight:bold">قوافل الحرمين للحج والعمرة</div><div style="color:#e7d2b3;margin-top:8px">شبكة الشركاء</div></div><div style="padding:28px;line-height:2"><h2 style="color:#182b3f;margin-top:0">${title}</h2><p>الأستاذ/ ${safeName || "المستخدم"} المحترم،</p><p>${body}</p><p>مع خالص التحية،<br><b>إدارة قوافل الحرمين</b></p></div><div style="background:#f8f8f8;padding:14px;text-align:center;color:#718390;font-size:12px">business@qawafialharamainiq.com</div></div></body></html>`;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -27,6 +86,14 @@ Deno.serve(async (req: Request) => {
     }
 
     const body = await req.json();
+
+    if (body.action === "test_zoho") {
+      if (!caller.email) throw new Error("تعذر تحديد بريد الموظف الحالي.");
+      await sendZohoMail(caller.email, "اختبار بريد قوافل الحرمين", welcomeHtml(caller.email, true));
+      return new Response(JSON.stringify({ ok: true, test_email_sent: true, to: caller.email, from: "business@qawafialharamainiq.com" }), {
+        status: 200, headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
     const agentId = String(body.agent_id || "").trim();
     if (!agentId) throw new Error("معرّف المتعهد مطلوب.");
 
@@ -65,7 +132,22 @@ Deno.serve(async (req: Request) => {
       throw updateError || new Error("تعذر ربط حساب الدخول بملف المتعهد.");
     }
 
-    return new Response(JSON.stringify({ ok: true, message: "تم إرسال دعوة تفعيل الحساب.", agent_id: agent.id }), {
+
+    let zohoEmailSent = false;
+    let zohoEmailWarning: string | null = null;
+    try {
+      await sendZohoMail(
+        agent.email,
+        "مرحباً بك في شبكة شركاء قوافل الحرمين",
+        welcomeHtml(agent.full_name)
+      );
+      zohoEmailSent = true;
+    } catch (mailError) {
+      console.error("Zoho welcome email failed after agent activation", mailError);
+      zohoEmailWarning = "تم تفعيل الحساب وإرسال دعوة الدخول، لكن تعذر إرسال رسالة الترحيب من بريد قوافل الحرمين.";
+    }
+
+    return new Response(JSON.stringify({ ok: true, message: "تم إرسال دعوة تفعيل الحساب.", agent_id: agent.id, zoho_email_sent: zohoEmailSent, zoho_email_warning: zohoEmailWarning }), {
       status: 200, headers: { ...cors, "Content-Type": "application/json" },
     });
   } catch (error) {
