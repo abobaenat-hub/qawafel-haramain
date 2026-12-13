@@ -63,7 +63,7 @@ const wantsApply=new URLSearchParams(location.search).get('apply')==='1'||locati
   function start(){
     if(started||!window.supabase||!window.supabase.createClient)return false;
     started=true;
-    const db=window.(window.__qawafelSupabaseClient||(window.__qawafelSupabaseClient=supabase.createClient(U,K,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage,storageKey:'qawafel-partner-auth-v1'}})));
+    const db=(window.__qawafelSupabaseClient||(window.__qawafelSupabaseClient=window.supabase.createClient(U,K,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage,storageKey:'qawafel-partner-auth-v1'}})));
     const log=(a,t=null,i=null,l=null,d={})=>db.rpc('log_audit_event',{p_action:a,p_entity_type:t,p_entity_id:i,p_entity_label:l,p_details:d,p_page:page()}).then(()=>{},()=>{});
     window.qawafelAudit=log;
     window.qawafelAuditV169=log;
@@ -160,7 +160,7 @@ const wantsApply=new URLSearchParams(location.search).get('apply')==='1'||locati
  async function run(){
    try{
      if(!window.supabase)return;
-     const db=window.(window.__qawafelSupabaseClient||(window.__qawafelSupabaseClient=supabase.createClient(U,K,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage,storageKey:'qawafel-partner-auth-v1'}})));
+     const db=(window.__qawafelSupabaseClient||(window.__qawafelSupabaseClient=window.supabase.createClient(U,K,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage,storageKey:'qawafel-partner-auth-v1'}})));
      const r=await db.auth.getUser(),u=r.data&&r.data.user;if(!u)return;
      const q=await db.from('staff_profiles').select('role,permissions,active').eq('user_id',u.id).maybeSingle();
      const s=q.data;if(!s||s.active===false)return;
@@ -202,7 +202,7 @@ const wantsApply=new URLSearchParams(location.search).get('apply')==='1'||locati
   async function apply(){
     try{
       if(!window.supabase){return false;}
-      const db=window.(window.__qawafelSupabaseClient||(window.__qawafelSupabaseClient=supabase.createClient(U,K,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage,storageKey:'qawafel-partner-auth-v1'}})));
+      const db=(window.__qawafelSupabaseClient||(window.__qawafelSupabaseClient=window.supabase.createClient(U,K,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage,storageKey:'qawafel-partner-auth-v1'}})));
       const r=await db.auth.getUser(); const u=r.data&&r.data.user;
       if(!u){hideAll();return false;}
       const q=await db.from('staff_profiles').select('role,permissions,active').eq('user_id',u.id).maybeSingle();
