@@ -105,7 +105,7 @@
   }
   async function init(){
     if(!window.supabase) return;
-    const bar=$('refreshPartnerBookings').onclick=loadPartnerBookings;boot();
+    $('refreshPartnerBookings').onclick=loadPartnerBookings;const bar=boot();
     const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
     const labels={super_admin:'مدير عام',manager:'مدير',booking_staff:'موظف الحجوزات والمعتمرين',finance:'موظف المالية',trips:'موظف الرحلات',visa:'موظف التأشيرات',archive:'موظف الأرشيف',agents:'موظف الشركاء',supervisors:'إدارة المشرفين والسائقين',nusuk:'موظف نسك',supervisor:'مشرف رحلة'};
     const dash=document.getElementById('qgaDashboard'); if(PAGE_TITLE==='لوحة الإدارة') dash.style.display='none';
