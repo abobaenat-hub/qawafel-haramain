@@ -20,9 +20,14 @@ async function sendZohoMail(to: string, subject: string, html: string) {
   tokenUrl.searchParams.set("client_id", clientId);
   tokenUrl.searchParams.set("client_secret", clientSecret);
   const tokenResponse = await fetch(tokenUrl.toString(), { method: "POST", headers: { Accept: "application/json" } });
-  const tokenData = await tokenResponse.json().catch(() => ({}));
+  const tokenRaw = await tokenResponse.text();
+  let tokenData: any = {};
+  try { tokenData = JSON.parse(tokenRaw); } catch { tokenData = {}; }
   if (!tokenResponse.ok || !tokenData.access_token) {
-    throw new Error("Zoho OAuth token exchange failed: " + String(tokenData.error || tokenResponse.status) + (tokenData.error_description ? " — " + String(tokenData.error_description) : ""));
+    const detail = String(tokenData.error || tokenData.error_description || tokenRaw || "empty response")
+      .replace(/(access_token|refresh_token|client_secret)\\s*[:=]\\s*[^,\\s}]+/gi, "$1=[redacted]")
+      .slice(0, 500);
+    throw new Error("Zoho OAuth token exchange failed (HTTP " + tokenResponse.status + "): " + detail);
   }
 
   const apiBase = "https://mail.zoho.com";
