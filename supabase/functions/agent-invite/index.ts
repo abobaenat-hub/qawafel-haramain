@@ -14,7 +14,8 @@ async function sendZohoMail(to: string, subject: string, html: string) {
   const refreshToken = Deno.env.get("ZOHO_REFRESH_TOKEN") || "";
   if (!clientId || !clientSecret || !refreshToken) throw new Error("Zoho OAuth secrets are missing");
 
-  const configuredRaw = Deno.env.get("ZOHO_ACCOUNTS_SERVER") || "";\n  const configuredDc = configuredRaw.endsWith("/") ? configuredRaw.slice(0, -1) : configuredRaw;
+  const configuredRaw = Deno.env.get("ZOHO_ACCOUNTS_SERVER") || "";
+  const configuredDc = configuredRaw.endsWith("/") ? configuredRaw.slice(0, -1) : configuredRaw;
   const dc = [
     configuredDc,
     "https://accounts.zoho.com",
@@ -47,7 +48,8 @@ async function sendZohoMail(to: string, subject: string, html: string) {
     try { j = JSON.parse(raw); } catch {}
     if (r.ok && j?.access_token) {
       tokenData = j;
-      apiBase = String(j.api_domain || apiBase);\n      if (apiBase.endsWith("/")) apiBase = apiBase.slice(0, -1);
+      apiBase = String(j.api_domain || apiBase);
+      if (apiBase.endsWith("/")) apiBase = apiBase.slice(0, -1);
       break;
     }
     errors.push(new URL(base).hostname + ":" + r.status + ":" + String(j?.error || raw.slice(0, 100)));
