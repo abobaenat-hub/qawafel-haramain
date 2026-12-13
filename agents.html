@@ -152,7 +152,229 @@
 <div id="modal" class="modal"><div class="modalbox"><div class="modalhead"><h3 id="modalTitle">إضافة شريك</h3><button class="x" id="closeModal">✕</button></div><div class="formgrid"><div class="field"><label>اسم الشريك *</label><input id="fName"></div><div class="field"><label>رقم الهاتف *</label><input id="fPhone"></div><div class="field"><label>المحافظة</label><input id="fGov"></div><div class="field"><label>المدينة</label><input id="fCity"></div><div class="field"><label>اسم المكتب</label><input id="fOffice"></div><div class="field"><label>رقم الترخيص</label><input id="fLicense"></div><div class="field"><label>نوع الشريك</label><select id="fType"><option value="office">مكتب سفر/سياحة</option><option value="individual">شريك فردي</option><option value="office">مكتب سفر/سياحة</option><option value="company">شركة</option></select></div><div class="field"><label>مستوى الشريك</label><select id="fTier"><option value="new">جديد</option><option value="approved">معتمد</option><option value="distinguished">مميز</option></select></div><div class="field"><label>الحالة</label><select id="fStatus"><option value="active">فعال</option><option value="pending">قيد المراجعة</option><option value="suspended">موقوف</option><option value="inactive">غير فعال</option></select></div><div class="field full"><label>ملاحظات</label><textarea id="fNotes"></textarea></div></div><div id="modalMsg" class="msg hide"></div><div class="modalactions"><button id="saveAgent" class="btn primary">حفظ</button><button id="cancelModal" class="btn light">إلغاء</button></div></div></div>
 <script>
 const SUPABASE_URL='https://ymjkzvdjpuuxkcgkmbtc.supabase.co';const SUPABASE_KEY='sb_publishable_PIYJ3bv6D5gWl3nXyot3Qg__gZKtexJ';const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);const $=id=>document.getElementById(id);let agents=[],apps=[],prices=[],programs=[],packages=[],bookings=[],tx=[],receipts=[],settlements=[],reviews=[];let editingAgent=null;
-const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));const money=n=>Number(n||0).toLocaleString('ar-IQ')+' د.ع';
+const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));const money=n=>Number(n||0).toLocaleString('ar-IQ')+' د.ع';const currencyCode=c=>({IQD:'د.ع',USD:'
+function tierBadge(t){const m={new:['جديد','pending'],approved:['معتمد','ok'],distinguished:['مميز','ok']};const x=m[t]||m.new;return '<span class="badge '+x[1]+'">'+x[0]+'</span>'}
+function badge(s){const map={active:['فعال','ok'],pending:['قيد المراجعة','pending'],suspended:['موقوف','red'],inactive:['غير فعال','off'],contacted:['تم التواصل','pending'],approved:['مقبول','ok'],rejected:['مرفوض','red']};const x=map[s]||[s||'—','off'];return `<span class="badge ${x[1]}">${esc(x[0])}</span>`}
+const roleLabels={super_admin:'مدير عام',manager:'مدير',booking_staff:'موظف الحجوزات والمعتمرين',finance:'موظف المالية',trips:'موظف الرحلات',visa:'موظف التأشيرات',archive:'موظف الأرشيف',agents:'موظف الشركاء',supervisors:'إدارة المشرفين والسائقين',nusuk:'موظف نسك',supervisor:'مشرف رحلة'};
+async function loadCurrentUser(){try{const r=await db.auth.getUser();const u=r.data?.user;if(!u)return;let q=await db.from('staff_profiles').select('full_name,role,active').eq('user_id',u.id).maybeSingle();if(!q.error&&q.data){$('currentUserName').textContent=q.data.full_name||u.email||'موظف';$('currentUserRole').textContent=roleLabels[q.data.role]||q.data.role||'موظف';return}let a=await db.from('admin_users').select('role').eq('user_id',u.id).maybeSingle();$('currentUserName').textContent=u.email||'مدير';$('currentUserRole').textContent=roleLabels[a.data?.role]||a.data?.role||'مدير';}catch(e){$('currentUserName').textContent='المستخدم';$('currentUserRole').textContent=''}}
+async function isAdmin(){const r=await db.auth.getUser();if(!r.data.user)return null;const s=await db.from('staff_profiles').select('role,permissions,active').eq('user_id',r.data.user.id).maybeSingle();if(!s.error&&s.data?.active){const p=s.data.permissions||[];if(['super_admin','manager'].includes(s.data.role)||s.data.role==='agents'||p.includes('agents'))return r.data.user;return null;}const q=await db.from('admin_users').select('role').eq('user_id',r.data.user.id).maybeSingle();return !q.error&&q.data?.role==='super_admin'?r.data.user:null}
+function showLogin(){ $('login').classList.remove('hide');$('app').classList.add('hide') }
+async function boot(){const u=await isAdmin();if(!u){showLogin();return}$('login').classList.add('hide');$('app').classList.remove('hide');loadCurrentUser();$('today').textContent=new Intl.DateTimeFormat('ar-IQ',{weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(new Date());await loadAll()}
+async function signIn(){const email=$('email').value.trim(),password=$('password').value;if(!email||!password){$('loginMsg').textContent='أدخل البريد الإلكتروني وكلمة المرور.';return}$('loginBtn').disabled=true;try{await db.auth.signOut();const r=await db.auth.signInWithPassword({email,password});if(r.error)throw r.error;if(!await isAdmin())throw Error('الحساب غير مخول للدخول إلى الإدارة.');location.reload()}catch(e){$('loginMsg').className='msg err';$('loginMsg').textContent=e.message||'تعذر تسجيل الدخول.'}finally{$('loginBtn').disabled=false}}
+$('loginBtn').onclick=signIn;$('testZohoMail').onclick=testZohoMail;$('password').onkeydown=e=>{if(e.key==='Enter')signIn()};$('logout').onclick=async()=>{await db.auth.signOut();location.reload()};$('menu').onclick=()=>{$('side').classList.add('open');$('overlay').classList.add('show')};$('overlay').onclick=()=>{$('side').classList.remove('open');$('overlay').classList.remove('show')};
+async function loadAll(){const [a,ap,pr,p,pk,b,t,r,sn,rv]=await Promise.all([db.from('agents').select('*').order('created_at',{ascending:false}),db.from('agent_applications').select('*').order('created_at',{ascending:false}),db.from('agent_program_pricing').select('*').order('created_at',{ascending:false}),db.from('programs').select('*').eq('status','published').order('departure_date'),db.from('program_packages').select('*').eq('active',true).order('created_at'),db.from('bookings').select('id,agent_id,booking_number,passengers_count,total_amount,paid_amount,remaining_amount,full_name,program_id').order('created_at',{ascending:false}),db.from('agent_transactions').select('*').order('transaction_date',{ascending:false}),db.from('agent_receipts').select('*').order('received_at',{ascending:false}),db.from('agent_settlements').select('*').order('settled_at',{ascending:false}),db.from('agent_performance_reviews').select('*').order('reviewed_at',{ascending:false})]);const err=[a,ap,pr,p,pk,b,t,r,sn,rv].find(x=>x.error);if(err){alert(err.error.message);return}agents=a.data||[];apps=ap.data||[];prices=pr.data||[];programs=p.data||[];packages=pk.data||[];bookings=b.data||[];tx=t.data||[];receipts=r.data||[];settlements=sn.data||[];reviews=rv.data||[];renderAll()}
+function renderAll(){const active=agents.filter(a=>a.status==='active');$('kAgents').textContent=active.length;$('kApps').textContent=apps.filter(a=>!['approved','rejected'].includes(a.status)).length;$('kPilgrims').textContent=bookings.filter(b=>b.agent_id).reduce((s,b)=>s+Number(b.passengers_count||1),0);const cr=tx.filter(x=>x.transaction_type==='credit').reduce((s,x)=>s+Number(x.amount||0),0),dr=tx.filter(x=>x.transaction_type==='debit').reduce((s,x)=>s+Number(x.amount||0),0);$('kDue').textContent=money(cr-dr);renderAgents();renderApps();fillSelects();renderPrices();renderFinance();renderReviews()}
+function renderAgents(){const q=$('agentSearch').value.trim().toLowerCase(),st=$('agentStatus').value;const rows=agents.filter(a=>(!st||a.status===st)&&(!q||[a.full_name,a.phone,a.email,a.governorate,a.city,a.office_name].join(' ').toLowerCase().includes(q))).map(a=>{const count=bookings.filter(b=>b.agent_id===a.id).reduce((s,b)=>s+Number(b.passengers_count||1),0);const activate=a.status==='pending'&&!a.user_id&&a.email?'<button class="btn gold activateAgent" data-id="'+a.id+'">تفعيل وإرسال دعوة</button> ':'';return '<tr><td><b>'+esc(a.full_name)+'</b><div class="mini">'+esc(a.id.slice(0,8))+'</div></td><td>'+esc(a.governorate||'—')+' / '+esc(a.city||'—')+'</td><td>'+esc(a.office_name||'—')+'</td><td>'+esc(a.phone||'—')+'</td><td>'+esc({office:'مكتب',company:'شركة',individual:'مستقل'}[a.agent_type]||a.agent_type||'—')+'</td><td><b>'+count+'</b></td><td>'+tierBadge(a.tier)+'</td><td>'+badge(a.status)+'</td><td>'+ (a.last_login_at?new Date(a.last_login_at).toLocaleString('ar-IQ'):'لم يسجل الدخول بعد') +'</td><td>'+activate+'<button class="btn light editAgent" data-id="'+a.id+'">تعديل</button></td></tr>'}).join('');$('agentRows').innerHTML=rows||'<tr><td colspan="10" class="empty">لا يوجد شركاء مطابقون.</td></tr>';document.querySelectorAll('.editAgent').forEach(b=>b.onclick=()=>openAgent(b.dataset.id));document.querySelectorAll('.activateAgent').forEach(b=>b.onclick=()=>activateAgent(b.dataset.id))}
+function renderApps(){const st=$('appStatus').value;const rows=apps.filter(x=>!st||x.status===st).map(x=>'<tr><td><b>'+esc(x.full_name)+'</b></td><td>'+esc(x.phone)+'</td><td>'+esc(x.email)+'</td><td>'+esc(x.governorate||'—')+' / '+esc(x.city||'—')+'</td><td>'+esc({office:'مكتب سياحة وسفر',individual:'شريك فردي',company:'شركة'}[x.agent_type]||'—')+'</td><td>'+esc(x.office_name||'—')+'</td><td>'+(x.created_at?new Date(x.created_at).toLocaleDateString('ar-IQ'):'—')+'</td><td>'+badge(x.status)+'</td><td>'+(x.status==='pending'||x.status==='contacted'?'<button class="btn light approveApp" data-id="'+x.id+'">قبول وإنشاء حساب</button> <button class="btn light contactApp" data-id="'+x.id+'">تم التواصل</button> <button class="btn danger rejectApp" data-id="'+x.id+'">رفض</button>':(x.status==='approved'&&agents.some(a=>a.application_id===x.id&&a.status==='pending'&&!a.user_id)?'<button class="btn light retryInviteApp" data-id="'+x.id+'">إعادة إرسال دعوة الدخول</button>':'—'))+'</td></tr>').join('');$('appRows').innerHTML=rows||'<tr><td colspan="9" class="empty">لا توجد طلبات.</td></tr>';document.querySelectorAll('.approveApp').forEach(b=>b.onclick=()=>approveApp(b.dataset.id));document.querySelectorAll('.contactApp').forEach(b=>b.onclick=()=>markContacted(b.dataset.id));document.querySelectorAll('.rejectApp').forEach(b=>b.onclick=()=>rejectApp(b.dataset.id));document.querySelectorAll('.retryInviteApp').forEach(b=>b.onclick=()=>sendApprovedInvite(b.dataset.id))}
+function fillSelects(){const agentOpts='<option value="">اختر الشريك</option>'+agents.filter(a=>a.status==='active').map(a=>`<option value="${a.id}">${esc(a.full_name)} — ${esc(a.governorate||'')}</option>`).join('');$('priceAgent').innerHTML=agentOpts;$('financeAgent').innerHTML=agentOpts;$('reviewAgent').innerHTML=agentOpts;$('priceProgram').innerHTML='<option value="">اختر البرنامج</option>'+programs.map(p=>`<option value="${p.id}">${esc(p.title)} — ${esc(p.departure_date||'')}</option>`).join('');$('priceProgram').onchange=renderPackagePriceInputs;$('priceProgram').onchange();}
+function renderPackagePriceInputs(){const p=programs.find(x=>x.id===$('priceProgram').value),list=packages.filter(x=>x.program_id===p?.id);const box=$('pricePackageList');box.classList.toggle('hide',!p?.package_mode);if(!p?.package_mode){box.innerHTML='';return}box.innerHTML='<b style="font-size:12px">حدد الباقات وأدخل سعر الشريك لكل باقة:</b>'+list.map(x=>{const existing=prices.find(v=>v.agent_id===$('priceAgent').value&&v.program_id===p.id&&v.package_id===x.id);return `<label style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:7px;border-bottom:1px solid #edf1f3"><input type="checkbox" class="pricePackageCheck" data-id="${x.id}" ${existing?'checked':''}><span style="flex:1;min-width:140px;font-size:11px">${esc(x.name)} <small style="color:#718390">(سعر الشركة: ${moneyIn(x.price,p.currency)})</small></span><input class="pricePackageAmount" data-id="${x.id}" type="number" min="0" placeholder="سعر الشريك (${currencyCode(p.currency)})" value="${existing?Number(existing.agent_price):''}" style="width:145px;padding:8px;border:1px solid #ccd8df;border-radius:8px" ${existing?'':'disabled'}></label>`}).join('')||'<div class="mini">لا توجد باقات فعالة لهذا البرنامج.</div>';box.querySelectorAll('.pricePackageCheck').forEach(c=>c.onchange=()=>{const input=box.querySelector('.pricePackageAmount[data-id="'+c.dataset.id+'"]');input.disabled=!c.checked;if(c.checked)input.focus()});}
+$('priceAgent').onchange=()=>renderPackagePriceInputs();
+function renderPrices(){const rows=prices.map(x=>{const a=agents.find(a=>a.id===x.agent_id),p=programs.find(p=>p.id===x.program_id),pk=packages.find(k=>k.id===x.package_id);const com=x.commission_type==='percent'?Number(x.commission_value||0)+'%':moneyIn(x.commission_value,p?.currency);return `<tr><td>${esc(a?.full_name||'—')}</td><td>${esc(p?.title||'—')}${pk?' — '+esc(pk.name):''}<div class="mini">العملة: ${esc(currencyCode(p?.currency))}</div></td><td>${moneyIn(pk?.price??p?.price,p?.currency)}</td><td><b>${moneyIn(x.agent_price,p?.currency)}</b></td><td>${com}</td><td>${x.active?badge('active'):badge('inactive')}</td><td><button class="btn danger delPrice" data-id="${x.id}">حذف</button></td></tr>`}).join('');$('priceRows').innerHTML=rows||'<tr><td colspan="7" class="empty">لم تُحدد أسعار خاصة بعد.</td></tr>';document.querySelectorAll('.delPrice').forEach(b=>b.onclick=()=>deletePrice(b.dataset.id))}
+async function testZohoMail(){const b=$('testZohoMail');b.disabled=true;b.textContent='جارٍ الاختبار...';try{const r=await db.functions.invoke('agent-invite',{body:{action:'test_zoho'}});if(r.error)throw r.error;if(!r.data?.ok)throw Error(r.data?.error||'تعذر إرسال الرسالة التجريبية');alert('نجح إرسال رسالة الاختبار من business@qawafialharamainiq.com إلى '+r.data.to+'. تحقق من صندوق الوارد والبريد غير الهام.');}catch(e){alert('تعذر اختبار البريد: '+(e.message||'خطأ غير معروف'));}finally{b.disabled=false;b.textContent='اختبار البريد الرسمي';}}
+async function activateAgent(id){const agent=agents.find(x=>x.id===id);if(!agent)return;if(!confirm('بعد التأكد من الوثائق والاتفاقية، أرسل دعوة تفعيل إلى '+agent.email+'؟'))return;const r=await db.functions.invoke('agent-invite',{body:{agent_id:id}});if(r.error){alert('تعذر تفعيل الشريك: '+(r.error.message||'خطأ غير معروف'));return}if(!r.data?.ok){alert(r.data?.error||'تعذر إرسال الدعوة.');return}alert('تم إرسال دعوة التفعيل إلى '+agent.email+'. '+(r.data.zoho_email_sent?'كما أُرسلت رسالة ترحيب من البريد الرسمي لقوافل الحرمين.':(r.data.zoho_email_warning||'رسالة الترحيب لم تُرسل.'))+' سيختار الشريك كلمة مروره بنفسه.');await loadAll()}
+async function sendApprovedInvite(applicationId){const agent=agents.find(a=>a.application_id===applicationId);if(!agent){alert('ملف الشريك غير موجود لهذا الطلب.');return}if(agent.user_id){alert('حساب الدخول مرتبط مسبقاً بهذا الشريك.');return}if(!agent.email){alert('لا يوجد بريد إلكتروني مسجل للشريك.');return}if(!confirm('إرسال رابط إنشاء كلمة المرور ودعوة الدخول إلى '+agent.email+'؟'))return;const b=document.querySelector('.retryInviteApp[data-id="'+applicationId+'"]');if(b){b.disabled=true;b.textContent='جارٍ الإرسال...'}const r=await db.functions.invoke('agent-invite',{body:{agent_id:agent.id}});if(r.error||!r.data?.ok){alert('تعذر إرسال الدعوة: '+(r.data?.error||r.error?.message||'خطأ غير معروف'));if(b){b.disabled=false;b.textContent='إعادة إرسال دعوة الدخول'}return}alert('تم إنشاء حساب الشريك وإرسال رابط إعداد كلمة المرور إلى '+agent.email+'. '+(r.data.zoho_email_sent?'وأُرسلت رسالة الترحيب من البريد الرسمي.':(r.data.zoho_email_warning||'تعذر إرسال رسالة الترحيب.')));await loadAll()}async function approveApp(id){const x=apps.find(v=>v.id===id);if(!x||!['pending','contacted'].includes(x.status))return;if(!x.email){alert('لا يمكن قبول الطلب: البريد الإلكتروني مطلوب لإنشاء حساب الشريك.');return}if(!confirm('قبول طلب '+x.full_name+' وإنشاء حساب دخول له بالبريد '+x.email+' وإرسال رابط آمن لإنشاء كلمة المرور؟'))return;const existing=agents.find(v=>v.application_id===id);const ins=existing?{data:existing,error:null}:await db.from('agents').insert({application_id:id,full_name:x.full_name,phone:x.phone,email:x.email,governorate:x.governorate,city:x.city,office_name:x.office_name,agent_type:x.agent_type||'individual',status:'pending',tier:'new',notes:x.notes||null}).select().single();if(ins.error){alert('تعذر إنشاء ملف الشريك: '+ins.error.message);return}const current=(await db.auth.getUser()).data?.user;const up=await db.from('agent_applications').update({status:'approved',reviewed_by:current?.id||null,reviewed_at:new Date().toISOString()}).eq('id',id);if(up.error){alert('تم إنشاء ملف الشريك، لكن تعذر تحديث حالة الطلب: '+up.error.message);return}await loadAll();await sendApprovedInvite(id)}
+async function markContacted(id){const r=await db.from('agent_applications').update({status:'contacted'}).eq('id',id);if(r.error){alert('تعذر تحديث حالة الطلب: '+r.error.message);return}await loadAll()}
+async function rejectApp(id){if(!confirm('رفض هذا الطلب؟'))return;const r=await db.from('agent_applications').update({status:'rejected',reviewed_at:new Date().toISOString()}).eq('id',id);if(r.error)alert(r.error.message);else await loadAll()}
+function openAgent(id=null){editingAgent=id;const a=id?agents.find(x=>x.id===id):null;$('modalTitle').textContent=a?'تعديل بيانات الشريك':'إضافة شريك';$('fName').value=a?.full_name||'';$('fPhone').value=a?.phone||'';$('fGov').value=a?.governorate||'';$('fCity').value=a?.city||'';$('fOffice').value=a?.office_name||'';$('fLicense').value=a?.license_number||'';$('fType').value=a?.agent_type||'office';$('fTier').value=a?.tier||'new';$('fStatus').value=a?.status||'pending';$('fNotes').value=a?.notes||'';$('modalMsg').classList.add('hide');$('modal').classList.add('show')}
+function closeModal(){$('modal').classList.remove('show');editingAgent=null}$('addAgent').onclick=()=>openAgent();$('closeModal').onclick=closeModal;$('cancelModal').onclick=closeModal;$('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};
+$('saveAgent').onclick=async()=>{const data={full_name:$('fName').value.trim(),phone:$('fPhone').value.trim(),governorate:$('fGov').value.trim(),city:$('fCity').value.trim(),office_name:$('fOffice').value.trim(),license_number:$('fLicense').value.trim(),agent_type:$('fType').value,tier:$('fTier').value,status:$('fStatus').value,notes:$('fNotes').value.trim(),updated_at:new Date().toISOString()};if(!data.full_name||!data.phone){$('modalMsg').textContent='الاسم ورقم الهاتف مطلوبان.';$('modalMsg').className='msg err';return}const r=editingAgent?await db.from('agents').update(data).eq('id',editingAgent):await db.from('agents').insert(data);if(r.error){$('modalMsg').textContent=r.error.message;$('modalMsg').className='msg err';return}closeModal();await loadAll()};
+function renderReviews(){const rows=reviews.map(r=>{const ag=agents.find(x=>x.id===r.agent_id);return '<tr><td>'+new Date(r.reviewed_at).toLocaleDateString('ar-IQ')+'</td><td>'+esc(ag?.full_name||'—')+'</td><td><b>'+r.score+'/100</b></td><td>'+r.punctuality+'/5</td><td>'+r.data_accuracy+'/5</td><td>'+r.customer_service+'/5</td><td>'+(r.complaints_count||0)+'</td><td>'+esc(r.notes||'—')+'</td></tr>'}).join('');$('reviewRows').innerHTML=rows||'<tr><td colspan="8" class="empty">لا توجد تقييمات مسجلة بعد.</td></tr>'}
+$('saveReview').onclick=async()=>{const agent_id=$('reviewAgent').value,score=Number($('reviewScore').value),punctuality=Number($('reviewPunctuality').value),data_accuracy=Number($('reviewAccuracy').value),customer_service=Number($('reviewService').value),complaints_count=Number($('reviewComplaints').value||0),notes=$('reviewNotes').value.trim()||null;if(!agent_id||score<0||score>100||[punctuality,data_accuracy,customer_service].some(n=>n<1||n>5)||complaints_count<0){alert('يرجى إدخال بيانات تقييم صحيحة واختيار الشريك.');return}const user=(await db.auth.getUser()).data?.user;const r=await db.from('agent_performance_reviews').insert({agent_id,score,punctuality,data_accuracy,customer_service,complaints_count,notes,reviewed_by:user?.id||null});if(r.error){alert('تعذر حفظ التقييم: '+r.error.message);return}const prior=reviews.filter(x=>x.agent_id===agent_id),scores=prior.map(x=>Number(x.score)).concat(score),avg=scores.reduce((s,n)=>s+n,0)/scores.length,totalComplaints=prior.reduce((s,x)=>s+Number(x.complaints_count||0),0)+complaints_count;const tier=scores.length>=3&&avg>=90&&totalComplaints<=1?'distinguished':avg>=70?'approved':'new';const up=await db.from('agents').update({tier,updated_at:new Date().toISOString()}).eq('id',agent_id);if(up.error){alert('تم حفظ التقييم لكن تعذر تحديث المستوى: '+up.error.message);return}$('reviewNotes').value='';await loadAll();alert('تم حفظ التقييم وتحديث مستوى الشريك إلى: '+({new:'جديد',approved:'معتمد',distinguished:'مميز'}[tier]));};
+$('savePrice').onclick=async()=>{const agent_id=$('priceAgent').value,program_id=$('priceProgram').value,p=programs.find(x=>x.id===program_id),commission_type=$('commissionType').value,commission_value=Number($('commissionValue').value||0);if(!agent_id||!program_id){alert('اختر الشريك والبرنامج.');return}let rows=[];if(p?.package_mode){rows=[...document.querySelectorAll('.pricePackageCheck:checked')].map(c=>{const input=document.querySelector('.pricePackageAmount[data-id="'+c.dataset.id+'"]');return {agent_id,program_id,package_id:c.dataset.id,agent_price:Number(input?.value),commission_type,commission_value,active:true}});if(!rows.length){alert('حدد باقة واحدة على الأقل.');return}if(rows.some(x=>!Number.isFinite(x.agent_price)||x.agent_price<0||!document.querySelector('.pricePackageAmount[data-id="'+x.package_id+'"]').value.trim())){alert('أدخل سعر الشريك لكل باقة محددة.');return}}else{const agent_price=Number($('agentPrice').value);if(!Number.isFinite(agent_price)||agent_price<0||!$('agentPrice').value.trim()){alert('أدخل سعر الشريك.');return}rows=[{agent_id,program_id,package_id:null,agent_price,commission_type,commission_value,active:true}]}const r=await db.from('agent_program_pricing').upsert(rows,{onConflict:'agent_id,program_id,package_id'});if(r.error){alert('تعذر حفظ الأسعار: '+r.error.message);return}alert('تم حفظ أسعار '+rows.length+' باقة/برنامج للشريك دفعة واحدة.');$('agentPrice').value='';await loadAll()};
+async function deletePrice(id){if(!confirm('حذف السعر الخاص؟'))return;const r=await db.from('agent_program_pricing').delete().eq('id',id);if(r.error)alert(r.error.message);else await loadAll()}
+function renderFinance(){const aid=$('financeAgent')?.value||'';const list=bookings.filter(b=>!aid||b.agent_id===aid);const due=list.reduce((x,b)=>x+Number(b.total_amount||0),0);const rec=receipts.filter(r=>!aid||r.agent_id===aid).reduce((x,r)=>x+Number(r.amount||0),0);$('sumDue').textContent=money(due);$('sumReceived').textContent=money(rec);$('sumAgentBalance').textContent=money(due-rec);$('receiptRows').innerHTML=receipts.filter(r=>!aid||r.agent_id===aid).map(r=>{const a=agents.find(x=>x.id===r.agent_id);const b=bookings.find(x=>x.id===r.booking_id);return `<tr><td><b>${esc(r.receipt_number)}</b></td><td>${new Date(r.received_at).toLocaleDateString('ar-IQ')}</td><td>${esc(a?.full_name||'—')}</td><td><b>${money(r.amount)}</b></td><td>${esc({cash:'نقداً',bank:'تحويل مصرفي',transfer:'حوالة',other:'أخرى'}[r.payment_method]||r.payment_method||'—')}</td><td>${esc(b?.booking_number||'حساب عام')}</td><td>${esc(r.notes||'—')}</td><td><button class="btn light printReceipt" data-id="${r.id}">طباعة</button></td></tr>`}).join('')||'<tr><td colspan="8" class="empty">لا توجد إيصالات.</td></tr>';$('settlementRows').innerHTML=settlements.filter(x=>!aid||x.agent_id===aid).map(x=>{const a=agents.find(a=>a.id===x.agent_id);return `<tr><td><b>${esc(x.settlement_number)}</b></td><td>${new Date(x.settled_at).toLocaleDateString('ar-IQ')}</td><td>${esc(a?.full_name||'—')}</td><td>${money(x.total_due)}</td><td>${money(x.total_received)}</td><td><b>${money(x.balance)}</b></td><td><button class="btn light printSettlement" data-id="${x.id}">طباعة</button></td></tr>`}).join('')||'<tr><td colspan="7" class="empty">لا توجد تسويات.</td></tr>';$('financeBooking').innerHTML='<option value="">على حساب الشريك (اختياري)</option>'+list.map(b=>`<option value="${b.id}">${esc(b.booking_number||'حجز')} — ${money(b.total_amount)}</option>`).join('')}
+$('financeAgent').onchange=renderFinance;
+$('issueReceipt').onclick=async()=>{const agent_id=$('financeAgent').value,amount=Number($('receiptAmount').value),booking_id=$('financeBooking').value||null,payment_method=$('receiptMethod').value,notes=$('receiptNotes').value.trim()||null;if(!agent_id||!amount){alert('اختر الشريك وأدخل مبلغ الاستلام.');return}const r=await db.rpc('admin_receive_agent_payment',{p_agent_id:agent_id,p_amount:amount,p_booking_id:booking_id,p_payment_method:payment_method,p_notes:notes});if(r.error){alert(r.error.message);return}if(!r.data?.ok){alert('تعذر إصدار الوصل: '+(r.data?.reason||''));return}$('receiptAmount').value='';$('receiptNotes').value='';await loadAll();printReceipt(r.data.receipt_id)};
+$('makeSettlement').onclick=async()=>{const agent_id=$('financeAgent').value;if(!agent_id){alert('اختر الشريك أولاً.');return}const r=await db.rpc('admin_create_agent_settlement',{p_agent_id:agent_id,p_notes:'تسوية حساب من الإدارة'});if(r.error){alert(r.error.message);return}if(!r.data?.ok){alert('تعذر إصدار التسوية: '+(r.data?.reason||''));return}await loadAll();printSettlement(r.data.settlement_id)};
+function printReceipt(id){const r=receipts.find(x=>x.id===id);if(!r)return;const a=agents.find(x=>x.id===r.agent_id);const b=bookings.find(x=>x.id===r.booking_id);const w=window.open('','_blank');if(!w)return;w.document.write(`<html dir="rtl"><head><title>وصل استلام ${esc(r.receipt_number)}</title><style>body{font-family:Tahoma,Arial;padding:40px;color:#253746}h1{color:#182B3F}table{width:100%;border-collapse:collapse}td{padding:10px;border-bottom:1px solid #ddd}.box{border:1px solid #ddd;padding:20px;border-radius:12px}</style></head><body><h1>قوافل الحرمين للحج والعمرة</h1><h2>وصل استلام أموال</h2><div class="box"><table><tr><td>رقم الوصل</td><td>${esc(r.receipt_number)}</td></tr><tr><td>الشريك</td><td>${esc(a?.full_name||'—')}</td></tr><tr><td>المبلغ</td><td><b>${money(r.amount)}</b></td></tr><tr><td>طريقة الدفع</td><td>${esc(r.payment_method)}</td></tr><tr><td>الحجز</td><td>${esc(b?.booking_number||'على الحساب العام')}</td></tr><tr><td>البيان</td><td>${esc(r.notes||'—')}</td></tr><tr><td>التاريخ</td><td>${new Date(r.received_at).toLocaleString('ar-IQ')}</td></tr></table></div><script>window.print()<\/script></body></html>`);w.document.close()}
+function printSettlement(id){const x=settlements.find(s=>s.id===id);if(!x)return;const a=agents.find(a=>a.id===x.agent_id);const w=window.open('','_blank');if(!w)return;w.document.write(`<html dir="rtl"><head><title>تسوية ${esc(x.settlement_number)}</title><style>body{font-family:Tahoma,Arial;padding:40px;color:#253746}h1{color:#182B3F}table{width:100%;border-collapse:collapse}td{padding:12px;border-bottom:1px solid #ddd}</style></head><body><h1>قوافل الحرمين للحج والعمرة</h1><h2>تسوية حساب شريك</h2><table><tr><td>رقم التسوية</td><td>${esc(x.settlement_number)}</td></tr><tr><td>الشريك</td><td>${esc(a?.full_name||'—')}</td></tr><tr><td>إجمالي المستحق</td><td>${money(x.total_due)}</td></tr><tr><td>إجمالي المقبوض</td><td>${money(x.total_received)}</td></tr><tr><td>الرصيد المتبقي</td><td><b>${money(x.balance)}</b></td></tr><tr><td>التاريخ</td><td>${new Date(x.settled_at).toLocaleString('ar-IQ')}</td></tr></table><script>window.print()<\/script></body></html>`);w.document.close()}
+document.addEventListener('click',e=>{const r=e.target.closest('.printReceipt');if(r)printReceipt(r.dataset.id);const z=e.target.closest('.printSettlement');if(z)printSettlement(z.dataset.id)});
+$('agentSearch').oninput=renderAgents;$('agentStatus').onchange=renderAgents;$('appStatus').onchange=renderApps;$('refreshApps').onclick=loadAll;$('financeAgent').onchange=renderFinance;
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');document.querySelectorAll('.panel').forEach(x=>x.classList.add('hide'));$(t.dataset.tab+'Tab').classList.remove('hide');if(t.dataset.tab==='ledger')renderFinance();if(t.dataset.tab==='performance')renderReviews()});
+boot();
+</script><script id="qawafel-audit-v169">
+(function(){
+  const U='https://ymjkzvdjpuuxkcgkmbtc.supabase.co';
+  const K='sb_publishable_PIYJ3bv6D5gWl3nXyot3Qg__gZKtexJ';
+  let started=false, wrapped=false;
+  const page=()=>location.pathname.split('/').pop()||'index.html';
+  const safe=(v)=>String(v??'').replace(/\s+/g,' ').trim().slice(0,180);
+  function start(){
+    if(started||!window.supabase||!window.supabase.createClient)return false;
+    started=true;
+    const db=window.supabase.createClient(U,K);
+    const log=(a,t=null,i=null,l=null,d={})=>db.rpc('log_audit_event',{p_action:a,p_entity_type:t,p_entity_id:i,p_entity_label:l,p_details:d,p_page:page()}).then(()=>{},()=>{});
+    window.qawafelAudit=log;
+    window.qawafelAuditV169=log;
+
+    // تسجيل فتح الصفحة وتسجيل الدخول من هوية الجلسة الحقيقية.
+    db.auth.getSession().then(({data})=>{
+      if(data&&data.session&&data.session.user){
+        log('page_view','page',page(),document.title);
+        const key='qawafel_audit_login_logged_v169';
+        if(!sessionStorage.getItem(key)){sessionStorage.setItem(key,'1');log('login','auth',data.session.user.id,'تسجيل دخول');}
+      }
+    }).then(()=>{},()=>{});
+    db.auth.onAuthStateChange((event,session)=>{
+      if(event==='SIGNED_IN'&&session&&session.user) log('login','auth',session.user.id,'تسجيل دخول');
+      if(event==='SIGNED_OUT') log('logout','auth',null,'تسجيل خروج');
+    });
+
+    if(!window.__qawafelAuditV169Bound){
+      window.__qawafelAuditV169Bound=true;
+      document.addEventListener('click',e=>{
+        const el=e.target.closest('button,a,[role="button"],input[type="submit"],input[type="button"]');
+        if(!el)return;
+        const txt=safe(el.innerText||el.value||el.getAttribute('aria-label')||el.title||el.id||'زر');
+        if(txt) log('ui_action','ui',el.id||null,txt,{tag:el.tagName.toLowerCase(),href:el.getAttribute('href')||null});
+      },true);
+      document.addEventListener('submit',e=>{
+        const f=e.target; if(!f)return;
+        log('form_submit','form',f.id||null,safe(f.getAttribute('aria-label')||f.getAttribute('name')||f.id||'إرسال نموذج'),{action:f.getAttribute('action')||null});
+      },true);
+      document.addEventListener('change',e=>{
+        const el=e.target; if(!el||!el.matches('select,input[type="file"],input[type="checkbox"],input[type="radio"]'))return;
+        const label=el.id||el.name||el.getAttribute('aria-label')||el.type||'حقل';
+        let detail={type:el.type||el.tagName.toLowerCase()};
+        if(el.type==='file') detail.files=Array.from(el.files||[]).map(f=>f.name).slice(0,10);
+        else if(el.type==='checkbox'||el.type==='radio') detail.checked=!!el.checked;
+        else detail.value=safe(el.value);
+        log(el.type==='file'?'file_select':'field_change','field',el.id||null,safe(label),detail);
+      },true);
+    }
+
+    // التقاط عمليات الكتابة/التعديل الفعلية إلى Supabase، حتى لو لم يكن للزر
+    // أي تسجيل يدوي داخل الصفحة. نتجاهل استدعاء سجل النشاط نفسه.
+    if(!wrapped){
+      wrapped=true;
+      const nativeFetch=window.fetch.bind(window);
+      window.fetch=async function(input,init){
+        const reqUrl=typeof input==='string'?input:(input&&input.url)||'';
+        const method=((init&&init.method)||((input&&input.method)||'GET')).toUpperCase();
+        const isSb=reqUrl.indexOf(U)>=0;
+        const isAudit=reqUrl.indexOf('/rest/v1/rpc/log_audit_event')>=0;
+        const mut=isSb&&['POST','PATCH','PUT','DELETE'].includes(method)&&!isAudit;
+        let resp;
+        try{resp=await nativeFetch(input,init);}catch(err){throw err;}
+        if(mut){
+          try{
+            const u=new URL(reqUrl,U);
+            const parts=u.pathname.split('/').filter(Boolean);
+            let op='db_operation', type=parts[1]||'supabase', label='';
+            if(parts[1]==='rpc'){label=parts[2]||'rpc';}else{label=parts[1]||'table';}
+            const status=resp.status;
+            log(op,type,null,safe(method+' '+label),{method,url:u.pathname,status,ok:resp.ok});
+          }catch(_){}
+        }
+        return resp;
+      };
+    }
+    return true;
+  }
+  if(!start()){
+    let tries=0; const timer=setInterval(()=>{if(start()||++tries>=75)clearInterval(timer)},200);
+  }
+})();
+</script>
+<script id="qawafel-permission-menu-v174">
+(function(){
+ const U='https://ymjkzvdjpuuxkcgkmbtc.supabase.co',K='sb_publishable_PIYJ3bv6D5gWl3nXyot3Qg__gZKtexJ';
+ const map={programs:'trips',pilgrims:'booking_staff',agents:'agents',supervisors:'supervisors',visa:'visa',nusuk:'nusuk',archive:'archive',financial:'finance',employees:'manager',audit:'super_admin'};
+ let perms=null, busy=false;
+ function pageKey(h){const x=(h||'').split('?')[0].split('#')[0].split('/').pop();return map[x]||null}
+ function apply(){
+   if(!perms || busy)return; busy=true;
+   try{
+     document.querySelectorAll('a[href]').forEach(a=>{
+       const k=pageKey(a.getAttribute('href')); if(!k)return;
+       let ok=perms.has(k);
+       if(k==='nusuk') ok=ok||perms.has('booking_staff')||perms.has('visa');
+       if(k==='supervisors') ok=ok||perms.has('supervisor')||perms.has('driver');
+       if(k==='super_admin') ok=false;
+       a.style.display=ok?'':'none';
+       a.setAttribute('aria-hidden',ok?'false':'true');
+     });
+   }finally{busy=false}
+ }
+ async function run(){
+   try{
+     if(!window.supabase)return;
+     const db=window.supabase.createClient(U,K);
+     const r=await db.auth.getUser(),u=r.data&&r.data.user;if(!u)return;
+     const q=await db.from('staff_profiles').select('role,permissions,active').eq('user_id',u.id).maybeSingle();
+     const s=q.data;if(!s||s.active===false)return;
+     if(['super_admin','manager'].includes(s.role)) return; // المدير والمدير العام يرون كل الأقسام
+     perms=new Set([s.role,...(Array.isArray(s.permissions)?s.permissions:[])]);
+     apply();
+     const obs=new MutationObserver(()=>apply());
+     obs.observe(document.body,{childList:true,subtree:true});
+     setTimeout(()=>obs.disconnect(),15000);
+     [100,300,700,1500,3000].forEach(t=>setTimeout(apply,t));
+   }catch(e){console.warn('permission menu',e)}
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run);else run();
+})();
+</script><script id="qawafel-permission-guard-v175">
+(function(){
+  const U='https://ymjkzvdjpuuxkcgkmbtc.supabase.co',K='sb_publishable_PIYJ3bv6D5gWl3nXyot3Qg__gZKtexJ';
+  const map={
+    'programs.html':'trips','pilgrims.html':'booking_staff','agents.html':'agents','supervisors.html':'supervisors',
+    'visa.html':'visa','nusuk.html':'nusuk','archive.html':'archive','financial.html':'finance','employees.html':'manager','audit.html':'super_admin'
+  };
+  const sensitive=Object.keys(map);
+  let applied=false;
+  function key(h){
+    try{return new URL(h,location.href).pathname.split('/').pop().toLowerCase()}catch(e){return String(h||'').split('?')[0].split('#')[0].split('/').pop().toLowerCase()}
+  }
+  function hideAll(){
+    document.querySelectorAll('a[href]').forEach(a=>{
+      const k=key(a.getAttribute('href')); if(sensitive.includes(k)) a.style.display='none';
+    });
+  }
+  function sectionCleanup(){
+    document.querySelectorAll('#qawafelAdminDrawer .qad-section').forEach(sec=>{
+      let n=sec.nextElementSibling,has=false;
+      while(n && !n.classList.contains('qad-section')){if(n.matches&&n.matches('.qad-link')&&n.style.display!=='none')has=true;n=n.nextElementSibling}
+      if(sec.textContent.includes('المالية')||sec.textContent.includes('العمليات')) sec.style.display=has?'':'none';
+    });
+  }
+  async function apply(){
+    try{
+      if(!window.supabase){return false;}
+      const db=window.supabase.createClient(U,K);
+      const r=await db.auth.getUser(); const u=r.data&&r.data.user;
+      if(!u){hideAll();return false;}
+      const q=await db.from('staff_profiles').select('role,permissions,active').eq('user_id',u.id).maybeSingle();
+      const s=q.data;
+      if(!s || s.active===false){hideAll();return false;}
+      if(s.role==='super_admin'||s.role==='manager'){
+        document.querySelectorAll('a[href]').forEach(a=>{const k=key(a.getAttribute('href'));if(sensitive.includes(k))a.style.display='';});
+        sectionCleanup(); applied=true; return true;
+      }
+      const perms=new Set([s.role,...(Array.isArray(s.permissions)?s.permissions:[])]);
+      document.querySelectorAll('a[href]').forEach(a=>{
+        const k=key(a.getAttribute('href')); const need=map[k]; if(!need)return;
+        let ok=perms.has(need);
+        if(k==='nusuk.html') ok=ok||perms.has('booking_staff')||perms.has('visa');
+        if(k==='supervisors.html') ok=ok||perms.has('supervisor')||perms.has('driver');
+        a.style.display=ok?'':'none';
+        a.setAttribute('aria-hidden',ok?'false':'true');
+      });
+      sectionCleanup(); applied=true; return true;
+    }catch(e){console.warn('permission guard',e);hideAll();return false;}
+  }
+  hideAll();
+  let tries=0;
+  const timer=setInterval(async()=>{tries++;const ok=await apply();if(ok||tries>=20){clearInterval(timer);}},500);
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{hideAll();apply();});
+  else {hideAll();apply();}
+  const obs=new MutationObserver(()=>{if(applied)apply();});
+  obs.observe(document.documentElement,{childList:true,subtree:true});
+  setTimeout(()=>obs.disconnect(),20000);
+})();
+</script>
+</body></html>
+,SAR:'ر.س'}[String(c||'IQD').toUpperCase()]||String(c));const moneyIn=(n,c)=>Number(n||0).toLocaleString('ar-IQ')+' '+currencyCode(c);
 function tierBadge(t){const m={new:['جديد','pending'],approved:['معتمد','ok'],distinguished:['مميز','ok']};const x=m[t]||m.new;return '<span class="badge '+x[1]+'">'+x[0]+'</span>'}
 function badge(s){const map={active:['فعال','ok'],pending:['قيد المراجعة','pending'],suspended:['موقوف','red'],inactive:['غير فعال','off'],contacted:['تم التواصل','pending'],approved:['مقبول','ok'],rejected:['مرفوض','red']};const x=map[s]||[s||'—','off'];return `<span class="badge ${x[1]}">${esc(x[0])}</span>`}
 const roleLabels={super_admin:'مدير عام',manager:'مدير',booking_staff:'موظف الحجوزات والمعتمرين',finance:'موظف المالية',trips:'موظف الرحلات',visa:'موظف التأشيرات',archive:'موظف الأرشيف',agents:'موظف الشركاء',supervisors:'إدارة المشرفين والسائقين',nusuk:'موظف نسك',supervisor:'مشرف رحلة'};
