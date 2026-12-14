@@ -649,12 +649,13 @@ async function showSupplierStatement(id){
  const s=SUPPLIERS.find(x=>x.id===id); if(!s)return;
  CURRENT_SUPPLIER_STATEMENT=id;
  const rows=WALLET_TX.filter(x=>x.supplier_id===id).sort((a,b)=>new Date(a.transaction_date)-new Date(b.transaction_date));
- let paymentQuery=db.from('supplier_payments').select('*').eq('supplier_id',id).order('payment_date',{ascending:true});
- if(LEGACY_GENERAL_ARCHIVE)paymentQuery=paymentQuery.is('program_id',null).lt('payment_date',ACCOUNTING_START_DATE);
- else if(LEGACY_ACCOUNTING_VIEW)paymentQuery=paymentQuery.eq('program_id',FOCUS_PROGRAM_ID);
- else paymentQuery=paymentQuery.gte('payment_date',ACCOUNTING_START_DATE);
- const pr=await paymentQuery;
- const payments=pr.data||[];
+ const pr=await db.from('supplier_payments').select('*').eq('supplier_id',id).order('payment_date',{ascending:true});
+ const payments=(pr.data||[]).filter(x=>{
+  const d=String(x.payment_date||'').slice(0,10);
+  if(LEGACY_GENERAL_ARCHIVE)return !x.program_id&&d<ACCOUNTING_START_DATE;
+  if(LEGACY_ACCOUNTING_VIEW)return x.program_id===FOCUS_PROGRAM_ID;
+  return x.program_id?ACCOUNTING_PROGRAM_IDS.has(x.program_id):d>=ACCOUNTING_START_DATE;
+ });
  const byCur={};
  rows.forEach(x=>{(byCur[x.currency] ||= {deposit:0,withdrawal:0,balance:0}); const a=Number(x.amount||0); byCur[x.currency][x.transaction_type==='deposit'?'deposit':'withdrawal']+=a;});
  Object.values(byCur).forEach(v=>v.balance=v.deposit-v.withdrawal);
