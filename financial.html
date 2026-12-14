@@ -676,7 +676,7 @@ async function showSupplierStatement(id){
  html+='</tbody></table></div><div class="msg" style="margin-top:15px">الدفعات المباشرة للمورد والخزينة عند المورد حركتان مختلفتان: الدفعة المباشرة تُظهر ما دفعناه للمورد، أما الخزينة فتُظهر المبالغ المودعة أو المسحوبة من رصيده.</div></div></div>';
  $('supplierStatementBody').innerHTML=html;$('supplierStatement').classList.remove('hidden');
 }
-async function editSupplierWalletTx(id){$('suppliers').classList.add('hidden');$('wallet').classList.remove('hidden');await editWalletTx(id);$('walletEditor').style.position='fixed';$('walletEditor').style.inset='15px';$('walletEditor').style.zIndex='200';$('walletEditor').style.overflow='auto';}
+async function editSupplierWalletTx(id){if(LEGACY_ACCOUNTING_VIEW)return alert('الأرشيف المحاسبي للعرض فقط.');$('suppliers').classList.add('hidden');$('wallet').classList.remove('hidden');await editWalletTx(id);$('walletEditor').style.position='fixed';$('walletEditor').style.inset='15px';$('walletEditor').style.zIndex='200';$('walletEditor').style.overflow='auto';}
 async function deleteSupplierWalletTx(id){if(LEGACY_ACCOUNTING_VIEW)return alert('الأرشيف المحاسبي للعرض فقط.');const x=WALLET_TX.find(a=>a.id===id);if(!x)return;if(!confirm('حذف حركة '+(x.transaction_type==='deposit'?'الإيداع':'السحب')+' بقيمة '+fmt(x.amount)+' '+x.currency+'؟'))return;const r=await db.from('supplier_wallet_transactions').delete().eq('id',id);if(r.error)return alert(r.error.message);await loadAll();if(CURRENT_SUPPLIER_STATEMENT)showSupplierStatement(CURRENT_SUPPLIER_STATEMENT);}
 function printSupplierStatement(){
  const body=$('supplierStatementBody').innerHTML;
