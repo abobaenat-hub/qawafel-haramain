@@ -541,12 +541,13 @@ const FOCUS_PROGRAM_ID=new URLSearchParams(location.search).get('program')||'';
 const ACCOUNTING_START_DATE='2026-12-01';
 let TX=[],BOOK=[],PAY=[],PROGS=[],FIN_TX_PROGRAMS=[],COMPLETED_PENDING=[];
 let ALL_TX=[],ALL_BOOK=[],ALL_PAY=[],ALL_FIN_TX_PROGRAMS=[],ALL_WALLET_TX=[];
-let ACCOUNTING_PROGS=[],ACCOUNTING_PROGRAM_IDS=new Set(),LEGACY_ACCOUNTING_VIEW=false;
+let ACCOUNTING_PROGS=[],ACCOUNTING_PROGRAM_IDS=new Set(),LEGACY_ACCOUNTING_VIEW=false,LEGACY_GENERAL_ARCHIVE=false;
 function isNewAccountingProgram(p){return !!p?.departure_date&&String(p.departure_date).slice(0,10)>=ACCOUNTING_START_DATE;}
 function applyAccountingScope(){
  const focus=PROGS.find(p=>p.id===FOCUS_PROGRAM_ID);
- LEGACY_ACCOUNTING_VIEW=!!focus&&!!focus.departure_date&&String(focus.departure_date).slice(0,10)<ACCOUNTING_START_DATE;
- ACCOUNTING_PROGS=LEGACY_ACCOUNTING_VIEW?[focus]:PROGS.filter(isNewAccountingProgram);
+ LEGACY_GENERAL_ARCHIVE=new URLSearchParams(location.search).get('archive')==='unassigned';
+ LEGACY_ACCOUNTING_VIEW=LEGACY_GENERAL_ARCHIVE||(!!focus&&!!focus.departure_date&&String(focus.departure_date).slice(0,10)<ACCOUNTING_START_DATE);
+ ACCOUNTING_PROGS=LEGACY_GENERAL_ARCHIVE?[]:(LEGACY_ACCOUNTING_VIEW?[focus]:PROGS.filter(isNewAccountingProgram));
  ACCOUNTING_PROGRAM_IDS=new Set(ACCOUNTING_PROGS.map(p=>p.id));
  BOOK=ALL_BOOK.filter(b=>ACCOUNTING_PROGRAM_IDS.has(b.program_id));
  const bookingIds=new Set(BOOK.map(b=>b.id));
@@ -554,6 +555,7 @@ function applyAccountingScope(){
  FIN_TX_PROGRAMS=ALL_FIN_TX_PROGRAMS;
  TX=ALL_TX.flatMap(x=>{
   const allocations=ALL_FIN_TX_PROGRAMS.filter(a=>a.finance_transaction_id===x.id);
+  if(LEGACY_GENERAL_ARCHIVE)return !allocations.length&&!x.program_id&&String(x.transaction_date||'').slice(0,10)<ACCOUNTING_START_DATE?[x]:[];
   if(allocations.length){
    const eligible=allocations.filter(a=>ACCOUNTING_PROGRAM_IDS.has(a.program_id));
    if(!eligible.length)return [];
@@ -564,13 +566,14 @@ function applyAccountingScope(){
   if(x.program_id)return ACCOUNTING_PROGRAM_IDS.has(x.program_id)?[x]:[];
   return !LEGACY_ACCOUNTING_VIEW&&String(x.transaction_date||'').slice(0,10)>=ACCOUNTING_START_DATE?[x]:[];
  });
- WALLET_TX=ALL_WALLET_TX.filter(x=>x.program_id?ACCOUNTING_PROGRAM_IDS.has(x.program_id):(!LEGACY_ACCOUNTING_VIEW&&String(x.transaction_date||'').slice(0,10)>=ACCOUNTING_START_DATE));
+ WALLET_TX=ALL_WALLET_TX.filter(x=>LEGACY_GENERAL_ARCHIVE?(!x.program_id&&String(x.transaction_date||'').slice(0,10)<ACCOUNTING_START_DATE):(x.program_id?ACCOUNTING_PROGRAM_IDS.has(x.program_id):(!LEGACY_ACCOUNTING_VIEW&&String(x.transaction_date||'').slice(0,10)>=ACCOUNTING_START_DATE)));
  document.body.classList.toggle('legacy-accounting-readonly',LEGACY_ACCOUNTING_VIEW);
  $('legacyViewNotice')?.classList.toggle('hidden',!LEGACY_ACCOUNTING_VIEW);
 }
 function renderLegacyTripArchive(){
  const old=PROGS.filter(p=>p.departure_date&&String(p.departure_date).slice(0,10)<ACCOUNTING_START_DATE).sort((a,b)=>String(b.departure_date).localeCompare(String(a.departure_date)));
- $('legacyTripRows').innerHTML=old.map(p=>'<a href="./financial.html?program='+encodeURIComponent(p.id)+'" style="display:block;padding:12px;border:1px solid #e5d9b7;border-radius:10px;background:#fff;color:#253746;text-decoration:none"><b>'+esc(p.title)+'</b><br><small class="muted">'+esc(p.departure_date||'')+' — عرض أرشيف الرحلة</small></a>').join('')||'<div class="msg">لا توجد رحلات سابقة قبل تاريخ بداية النظام الجديد.</div>';
+ const generalCount=ALL_TX.filter(x=>!x.program_id&&!ALL_FIN_TX_PROGRAMS.some(a=>a.finance_transaction_id===x.id)&&String(x.transaction_date||'').slice(0,10)<ACCOUNTING_START_DATE).length+ALL_WALLET_TX.filter(x=>!x.program_id&&String(x.transaction_date||'').slice(0,10)<ACCOUNTING_START_DATE).length;
+ $('legacyTripRows').innerHTML=old.map(p=>'<a href="./financial.html?program='+encodeURIComponent(p.id)+'" style="display:block;padding:12px;border:1px solid #e5d9b7;border-radius:10px;background:#fff;color:#253746;text-decoration:none"><b>'+esc(p.title)+'</b><br><small class="muted">'+esc(p.departure_date||'')+' — عرض أرشيف الرحلة</small></a>').join('')+'<a href="./financial.html?archive=unassigned" style="display:block;padding:12px;border:1px solid #e5d9b7;border-radius:10px;background:#fff;color:#253746;text-decoration:none"><b>📒 الحركات القديمة غير المرتبطة برحلة</b><br><small class="muted">'+generalCount+' حركة — عرض أرشيف مستقل</small></a>';
  const undated=PROGS.filter(p=>!p.departure_date);
  $('unclassifiedTripRows').innerHTML=undated.length?'<div class="msg" style="border-color:#e6c77a;background:#fff9e9"><b>⚠️ برامج بلا تاريخ ذهاب ('+undated.length+')</b><br>لم تُدرج في المحاسبة الجديدة ولا في أرشيف ما قبل التاريخ؛ يلزم تحديد تاريخها قبل تصنيفها.<br>'+undated.map(p=>esc(p.title)).join('، ')+'</div>':'';
 }
@@ -647,7 +650,8 @@ async function showSupplierStatement(id){
  CURRENT_SUPPLIER_STATEMENT=id;
  const rows=WALLET_TX.filter(x=>x.supplier_id===id).sort((a,b)=>new Date(a.transaction_date)-new Date(b.transaction_date));
  let paymentQuery=db.from('supplier_payments').select('*').eq('supplier_id',id).order('payment_date',{ascending:true});
- if(LEGACY_ACCOUNTING_VIEW)paymentQuery=paymentQuery.eq('program_id',FOCUS_PROGRAM_ID);
+ if(LEGACY_GENERAL_ARCHIVE)paymentQuery=paymentQuery.is('program_id',null).lt('payment_date',ACCOUNTING_START_DATE);
+ else if(LEGACY_ACCOUNTING_VIEW)paymentQuery=paymentQuery.eq('program_id',FOCUS_PROGRAM_ID);
  else paymentQuery=paymentQuery.gte('payment_date',ACCOUNTING_START_DATE);
  const pr=await paymentQuery;
  const payments=pr.data||[];
