@@ -533,9 +533,21 @@ async function saveWalletTx(){
 <div id="login" class="panel" style="max-width:420px;margin:80px auto"><h2>تسجيل الدخول</h2><input id="email" type="email" placeholder="البريد الإلكتروني" style="width:100%;padding:11px;margin:6px 0"><input id="password" type="password" placeholder="كلمة المرور" style="width:100%;padding:11px;margin:6px 0"><button class="btn primary" style="width:100%;margin-top:8px" onclick="login()">دخول</button><div id="loginMsg"></div></div>
 <script>
 const U='https://ymjkzvdjpuuxkcgkmbtc.supabase.co',K='sb_publishable_PIYJ3bv6D5gWl3nXyot3Qg__gZKtexJ';
-function qawafelAccessToken(){try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i)||'';if(!key.endsWith('-auth-token'))continue;const raw=localStorage.getItem(key);if(!raw)continue;const s=JSON.parse(raw);if(s?.access_token)return s.access_token}}catch(e){console.error('finance token read',e)}return null}
-function qawafelUserId(){const t=qawafelAccessToken();if(!t)return null;try{const p=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return p?.sub||null}catch(e){return null}}
+const FINANCE_AUTH_STORAGE_KEY='sb-'+new URL(U).hostname.split('.')[0]+'-auth-token';
+let FINANCE_AUTH_SESSION=null;
+function qawafelAccessToken(){
+ if(FINANCE_AUTH_SESSION?.access_token)return FINANCE_AUTH_SESSION.access_token;
+ try{const raw=localStorage.getItem(FINANCE_AUTH_STORAGE_KEY);const saved=raw?JSON.parse(raw):null;return saved?.access_token||null}
+ catch(e){console.error('finance auth storage read',e);return null}
+}
+function qawafelUserId(){
+ if(FINANCE_AUTH_SESSION?.user?.id)return FINANCE_AUTH_SESSION.user.id;
+ const token=qawafelAccessToken();if(!token)return null;
+ try{const part=token.split('.')[1];if(!part)return null;const base64=part.replace(/-/g,'+').replace(/_/g,'/');const payload=JSON.parse(atob(base64+'='.repeat((4-base64.length%4)%4)));return payload?.sub||null}
+ catch(e){console.error('finance auth user decode',e);return null}
+}
 const db=window.supabase.createClient(U,K);
+db.auth.onAuthStateChange((_event,session)=>{FINANCE_AUTH_SESSION=session||null;});
 let editingCustomerInvoiceId=null;
 const FOCUS_PROGRAM_ID=new URLSearchParams(location.search).get('program')||'';
 const ACCOUNTING_START_DATE='2026-12-01';
@@ -584,9 +596,37 @@ $('inDate').value=dateToday();$('outDate').value=dateToday();$('reportFrom').val
 $('outAmount')?.addEventListener('input',()=>{if($('outSharedToggle')?.checked)renderSharedAllocationEditor()});
 $('outCurrency')?.addEventListener('change',()=>{if($('outSharedToggle')?.checked)renderSharedAllocationEditor()});
 $('outSharedPrograms')?.addEventListener('change',renderSharedAllocationEditor);
-async function login(){const btn=document.querySelector('#login button');if(btn){btn.disabled=true;btn.textContent='جارٍ التحقق...'}$('loginMsg').textContent='';try{const r=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(r.error)throw r.error;if(!r.data?.session?.access_token||!r.data?.user)throw new Error('تم التحقق لكن تعذر إنشاء جلسة دخول محفوظة. أعد المحاولة.');await init();}catch(e){$('loginMsg').innerHTML='<div class="msg" style="color:#a33">'+esc(e?.message||'تعذر تسجيل الدخول.')+'</div>';}finally{if(btn){btn.disabled=false;btn.textContent='دخول'}}}
+async function login(){
+ const btn=document.querySelector('#login button');if(btn){btn.disabled=true;btn.textContent='جارٍ التحقق...'}
+ $('loginMsg').textContent='';
+ try{
+  const {data,error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
+  if(error)throw error;
+  if(!data?.session?.access_token||!data?.user)throw new Error('لم تُنشأ جلسة دخول صالحة. أعد المحاولة.');
+  FINANCE_AUTH_SESSION=data.session;
+  await init();
+ }catch(e){$('loginMsg').innerHTML='<div class="msg" style="color:#a33">'+esc(e?.message||'تعذر تسجيل الدخول.')+'</div>';}
+ finally{if(btn){btn.disabled=false;btn.textContent='دخول'}}
+}
 async function signOut(){try{await db.auth.signOut()}catch(e){console.error('finance signOut',e)}location.href='./internal.html'}
-async function init(){const uid=qawafelUserId();if(!uid){$('login').classList.remove('hidden');$('app').classList.add('hidden');return}$('login').classList.add('hidden');$('app').classList.remove('hidden');$('dashboardText').innerHTML='<b>جاري جلب البيانات المالية...</b>';try{await loadAll()}catch(e){console.error('finance loadAll',e);$('dashboardText').innerHTML='<span style="color:#a33">تعذر جلب البيانات المالية: '+esc(e?.message||e)+'</span>'}}
+async function init(){
+ try{
+  const {data,error}=await db.auth.getSession();
+  if(error)throw error;
+  FINANCE_AUTH_SESSION=data?.session||null;
+  if(!FINANCE_AUTH_SESSION?.user?.id){
+   $('login').classList.remove('hidden');$('app').classList.add('hidden');
+   $('loginMsg').textContent='';return;
+  }
+  $('login').classList.add('hidden');$('app').classList.remove('hidden');
+  $('dashboardText').innerHTML='<b>جاري جلب البيانات المالية...</b>';
+  await loadAll();
+ }catch(e){
+  console.error('finance initialization',e);
+  $('login').classList.remove('hidden');$('app').classList.add('hidden');
+  $('loginMsg').innerHTML='<div class="msg" style="color:#a33">تعذر تهيئة جلسة الإدارة المالية: '+esc(e?.message||e)+'</div>';
+ }
+}
 async function loadAll(){
  const withTimeout=(p,ms=15000)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('انتهت مهلة جلب البيانات بعد 15 ثانية')),ms))]);
  const [tx,b,p,pgr,ftp]=await Promise.all([
