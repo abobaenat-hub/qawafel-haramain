@@ -25,6 +25,7 @@ async function saveSupplierPayment(){
  if(paidCur==='USD'&&!usdIqd)return alert('أدخل سعر الدولار مقابل الدينار');
  const amountIqd=paidCur==='IQD'?paid:paidCur==='SAR'?paid*410:paid*usdIqd;
  const date=$('supplierPayDate').value||dateToday(), program_id=$('supplierPayProgram').value||null;
+ if(date<ACCOUNTING_START_DATE)return alert('تاريخ الحركة يجب أن يكون 1/12/2026 أو بعده ضمن النظام المحاسبي الجديد.');
  const userId=qawafelUserId();
  const wp={supplier_id,transaction_type:'deposit',currency:balanceCur,amount:balance,amount_iqd:Number(amountIqd.toFixed(2)),transaction_date:date,program_id,description:$('supplierPayDescription').value.trim()||'رصيد مودع لدى المورد',source_currency:paidCur===balanceCur?null:paidCur,source_amount:paidCur===balanceCur?null:paid,fx_rate:paidCur!==balanceCur?(balanceCur==='SAR'&&paidCur==='USD'?usdSar:balance/paid):null,exchange_rate_to_iqd:paidCur==='USD'?usdIqd:(balanceCur==='SAR'?410:1),created_by:userId||null};
  const wr=await db.from('supplier_wallet_transactions').insert(wp);
@@ -126,6 +127,7 @@ async function saveWalletTx(){
  if(LEGACY_ACCOUNTING_VIEW)return alert('الأرشيف المحاسبي للعرض فقط ولا تُسجل فيه حركات جديدة.');
  const conversion=calcWalletFx(true);
  const supplier_id=$('walletSupplier').value,type=$('walletType').value,currency=$('walletCurrency').value,amount=Number($('walletAmount').value||0),date=$('walletDate').value||dateToday(),program_id=$('walletProgram').value||null;
+ if(date<ACCOUNTING_START_DATE)return alert('تاريخ الحركة يجب أن يكون 1/12/2026 أو بعده ضمن النظام المحاسبي الجديد.');
  const sc=$('walletSourceCurrency').value||currency;
  let sa=Number($('walletSourceAmount').value||0),fx=Number($('walletFxRate').value||0);
  if(sc!==currency&&sa>0&&amount>0){
@@ -353,7 +355,7 @@ async function saveWalletTx(){
 </section>
 <section id="legacyArchivePanel" class="panel" style="margin:14px 0;border:1px solid #d7c27a;background:#fffdf7">
  <div class="sectionTitle"><div><h2 style="margin:0">🗃️ الأرشيف المحاسبي للرحلات السابقة</h2><span class="muted">اختر رحلة قبل 1/12/2026 لعرض حساباتها القديمة بصورة مستقلة، دون إدخالها في أرصدة النظام الجديد.</span></div></div>
- <div id="legacyTripRows" class="grid3"></div>
+ <div id="legacyTripRows" class="grid3"></div><div id="unclassifiedTripRows" style="margin-top:10px"></div>
 </section>
 <section id="legacyViewNotice" class="panel hidden" style="border:2px solid #c9a16b;background:#fff8e8">
  <b>📚 أنت الآن في عرض الأرشيف المحاسبي القديم.</b>
@@ -569,6 +571,8 @@ function applyAccountingScope(){
 function renderLegacyTripArchive(){
  const old=PROGS.filter(p=>p.departure_date&&String(p.departure_date).slice(0,10)<ACCOUNTING_START_DATE).sort((a,b)=>String(b.departure_date).localeCompare(String(a.departure_date)));
  $('legacyTripRows').innerHTML=old.map(p=>'<a href="./financial.html?program='+encodeURIComponent(p.id)+'" style="display:block;padding:12px;border:1px solid #e5d9b7;border-radius:10px;background:#fff;color:#253746;text-decoration:none"><b>'+esc(p.title)+'</b><br><small class="muted">'+esc(p.departure_date||'')+' — عرض أرشيف الرحلة</small></a>').join('')||'<div class="msg">لا توجد رحلات سابقة قبل تاريخ بداية النظام الجديد.</div>';
+ const undated=PROGS.filter(p=>!p.departure_date);
+ $('unclassifiedTripRows').innerHTML=undated.length?'<div class="msg" style="border-color:#e6c77a;background:#fff9e9"><b>⚠️ برامج بلا تاريخ ذهاب ('+undated.length+')</b><br>لم تُدرج في المحاسبة الجديدة ولا في أرشيف ما قبل التاريخ؛ يلزم تحديد تاريخها قبل تصنيفها.<br>'+undated.map(p=>esc(p.title)).join('، ')+'</div>':'';
 }
 const $=id=>document.getElementById(id),fmt=n=>new Intl.NumberFormat('ar-IQ',{maximumFractionDigits:2}).format(Number(n||0));
 const catLabel={trip_income:'إيراد رحلة',visa_income:'إيراد تأشيرة',hotel_income:'إيراد فندق',other_income:'إيراد آخر',pilgrim_payment:'قبض معتمر',supplier_payment:'مورد',contractor_payment:'متعهد',supervisor_payment:'مشرف',employee_payment:'موظف',trip_expense:'مصروف رحلة',admin_expense:'مصروف إداري',other_expense:'مصروف آخر',driver_payment:'سائق'};
@@ -642,7 +646,10 @@ async function showSupplierStatement(id){
  const s=SUPPLIERS.find(x=>x.id===id); if(!s)return;
  CURRENT_SUPPLIER_STATEMENT=id;
  const rows=WALLET_TX.filter(x=>x.supplier_id===id).sort((a,b)=>new Date(a.transaction_date)-new Date(b.transaction_date));
- const pr=await db.from('supplier_payments').select('*').eq('supplier_id',id).order('payment_date',{ascending:true});
+ let paymentQuery=db.from('supplier_payments').select('*').eq('supplier_id',id).order('payment_date',{ascending:true});
+ if(LEGACY_ACCOUNTING_VIEW)paymentQuery=paymentQuery.eq('program_id',FOCUS_PROGRAM_ID);
+ else paymentQuery=paymentQuery.gte('payment_date',ACCOUNTING_START_DATE);
+ const pr=await paymentQuery;
  const payments=pr.data||[];
  const byCur={};
  rows.forEach(x=>{(byCur[x.currency] ||= {deposit:0,withdrawal:0,balance:0}); const a=Number(x.amount||0); byCur[x.currency][x.transaction_type==='deposit'?'deposit':'withdrawal']+=a;});
@@ -960,11 +967,11 @@ function renderSharedExpenses(){
  const rows=TX.filter(x=>x.direction==='out'&&txProgramAllocations(x).length>1).sort((a,b)=>new Date(b.transaction_date)-new Date(a.transaction_date));
  const total=rows.reduce((n,x)=>n+Number(x.amount||0),0);
  $('sharedExpensesSummary').innerHTML=rows.length
-  ? '🔗 يوجد <b>'+rows.length+'</b> مصروف مشترك مسجل. <span class="muted">الإجمالي الحقيقي لهذه الحركات: <b>'+fmt(total)+'</b> (كل حركة محسوبة مرة واحدة فقط).</span>'
+  ? '🔗 يوجد <b>'+rows.length+'</b> مصروف مشترك مسجل. <span class="muted">إجمالي الحصص الظاهرة ضمن نطاق العرض: <b>'+fmt(total)+'</b> (كل حصة رحلة محسوبة مرة واحدة).</span>'
   : 'لا توجد مصروفات مشتركة مسجلة حاليًا.';
  $('sharedExpenseRows').innerHTML=rows.map(x=>{
   const parts=txProgramAllocations(x).map(a=>'<div style="margin:3px 0"><b>'+esc(programName(a.program_id))+'</b> — '+fmt(a.allocated_amount)+' '+esc(x.currency||'IQD')+'</div>').join('');
-  return '<tr><td>'+fmtDate(x.transaction_date)+'</td><td>'+esc(x.description||catLabel[x.category]||'مصروف')+'</td><td><b>'+fmt(x.amount)+'</b></td><td>'+esc(x.currency||'IQD')+'</td><td>'+parts+'</td><td>'+esc(x.party_name||'—')+'</td><td><button type="button" class="btn" onclick="editManualExpense(\''+x.id+'\')">✏️ تعديل الرحلات</button></td></tr>';
+  return '<tr><td>'+fmtDate(x.transaction_date)+'</td><td>'+esc(x.description||catLabel[x.category]||'مصروف')+'</td><td><b>'+fmt(x.amount)+'</b></td><td>'+esc(x.currency||'IQD')+'</td><td>'+parts+'</td><td>'+esc(x.party_name||'—')+'</td><td>'+(x._accounting_partial||LEGACY_ACCOUNTING_VIEW?'<span class="muted">عرض فقط</span>':'<button type="button" class="btn" onclick="editManualExpense(\''+x.id+'\')">✏️ تعديل الرحلات</button>')+'</td></tr>';
  }).join('')||'<tr><td colspan="6" style="text-align:center;padding:20px">لا توجد مصروفات مشتركة مسجلة حاليًا.</td></tr>';
 }
 function renderExpenses(O=officialTx()){fillExpenseProgramFilter();renderExpenseTable();}
@@ -1042,7 +1049,8 @@ function renderBookings(){const q=($('pilgrimSearch').value||'').trim().toLowerC
 async function payBooking(id){if(LEGACY_ACCOUNTING_VIEW)return alert('الأرشيف المحاسبي للعرض فقط ولا تُسجل فيه دفعات جديدة.');const b=BOOK.find(x=>x.id===id);if(!b)return;const cur=bookingCurrency(id),rem=Math.max(0,Number(b.total_amount||0)-bookingPaid(id));const amount=prompt('المتبقي: '+fmt(rem)+' '+cur+'\\nأدخل المبلغ المقبوض فعليًا ('+cur+'):');if(amount===null)return;const n=Number(amount);if(!n||n<=0||n>rem){alert('المبلغ غير صحيح.');return}const r=await db.from('payments').insert({booking_id:id,amount:n,currency:cur,payment_method:'cash',payment_date:new Date().toISOString()});if(r.error){alert(r.error.message);return}await loadAll();alert('تم تسجيل القبض وإضافته لصندوق الوارد.')}
 async function addManual(direction){
  if(LEGACY_ACCOUNTING_VIEW)return alert('الأرشيف المحاسبي للعرض فقط ولا تُسجل فيه حركات جديدة.');
- const pre=direction==='in'?'in':'out',amount=Number($(pre+'Amount').value);
+ const pre=direction==='in'?'in':'out',amount=Number($(pre+'Amount').value),entryDate=$(pre+'Date').value||dateToday();
+ if(entryDate<ACCOUNTING_START_DATE){alert('تاريخ الحركة يجب أن يكون 1/12/2026 أو بعده ضمن النظام المحاسبي الجديد.');return}
  if(!amount||amount<=0){alert('أدخل مبلغًا صحيحًا');return}
  const supplierId=direction==='out'&&$('outCat').value==='supplier_payment'?($('outSupplier').value||null):null;
  if(direction==='out'&&$('outCat').value==='supplier_payment'){
@@ -1231,6 +1239,7 @@ async function saveNewCustomerInvoice(){
  try{
   const buyer=$('invoiceBuyerName').value.trim(),buyerType=$('invoiceBuyerType').value,amount=Number($('invoiceAmount').value||0),currency=$('invoiceCurrency').value;
   const supplierId=$('invoiceSupplier').value||null,issuedAt=$('invoiceIssuedAt').value||dateToday(),desc=$('invoiceServiceDescription').value.trim(),notes=$('invoiceNotes').value.trim();
+  if(issuedAt<ACCOUNTING_START_DATE)return alert('تاريخ الفاتورة يجب أن يكون 1/12/2026 أو بعده ضمن النظام المحاسبي الجديد.');
   const paymentStatus=$('invoicePaymentStatus').value,paymentMethod=$('invoicePaymentMethod').value;
   if(!buyer)return alert('أدخل اسم العميل أو الشريك.');
   if(!amount||amount<=0)return alert('أدخل مبلغ الفاتورة.');
