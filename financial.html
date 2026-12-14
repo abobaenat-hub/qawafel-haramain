@@ -300,7 +300,7 @@ async function saveWalletTx(){
       </div>
     </div>`;
     document.body.insertBefore(bar,document.body.firstChild);
-    if(!document.getElementById('qawafelAdminDrawer')){document.body.insertAdjacentHTML('afterbegin',`<div id="qawafelAdminDrawerOverlay"></div><aside id="qawafelAdminDrawer"><div class="qad-head"><b>قائمة إدارة الشركة</b><small>التنقل السريع بين أقسام قوافل الحرمين</small></div><div class="qad-section">الرئيسية</div><a class="qad-link" data-page="internal.html" href="./internal.html"><span class="qad-ico">⌂</span><span>لوحة الإدارة</span></a><div class="qad-section">المركز الإعلامي</div><a class="qad-link" data-page="media.html" href="./media.html"><span class="qad-ico">📷</span><span>المركز الإعلامي</span></a><div class="qad-section">العمليات</div><a class="qad-link" data-page="programs.html" href="./programs.html"><span class="qad-ico">◫</span><span>إدارة الرحلات</span></a><a class="qad-link" data-page="pilgrims.html" href="./pilgrims.html"><span class="qad-ico">♙</span><span>إدارة المعتمرين</span></a><a class="qad-link" data-page="passports.html" href="./passports.html"><span class="qad-ico">🛂</span><span>جوازات المعتمرين</span></a><a class="qad-link" data-page="agents.html" href="./agents.html"><span class="qad-ico">👥</span><span>إدارة المتعهدين</span></a><a class="qad-link" data-page="supervisors.html" href="./supervisors.html?v=196"><span class="qad-ico">🚌</span><span>المشرفون والسائقون</span></a><a class="qad-link" data-page="archive.html" href="./archive.html"><span class="qad-ico">🗃️</span><span>أرشيف المعتمرين</span></a><div class="qad-section">المالية والإدارة</div><a class="qad-link" data-page="financial.html" href="./financial.html?v=137"><span class="qad-ico">د.ع</span><span>الإدارة المالية</span></a><a class="qad-link" data-page="employees.html" href="./employees.html"><span class="qad-ico">♟</span><span>الموظفون والصلاحيات</span></a><a class="qad-link" data-page="audit.html" href="./audit.html"><span class="qad-ico">▤</span><span>سجل نشاط الموظفين</span></a><div class="qad-foot"><b>قوافل الحرمين للحج والعمرة</b><br>القائمة متاحة من أي صفحة داخل الإدارة.</div></aside>`);}
+    if(!document.getElementById('qawafelAdminDrawer')){document.body.insertAdjacentHTML('afterbegin',`<div id="qawafelAdminDrawerOverlay"></div><aside id="qawafelAdminDrawer"><div class="qad-head"><b>قائمة إدارة الشركة</b><small>التنقل السريع بين أقسام قوافل الحرمين</small></div><div class="qad-section">الرئيسية</div><a class="qad-link" data-page="internal.html" href="./internal.html"><span class="qad-ico">⌂</span><span>لوحة الإدارة</span></a><div class="qad-section">المركز الإعلامي</div><a class="qad-link" data-page="media.html" href="./media.html"><span class="qad-ico">📷</span><span>المركز الإعلامي</span></a><div class="qad-section">العمليات</div><a class="qad-link" data-page="programs.html" href="./programs.html"><span class="qad-ico">◫</span><span>إدارة الرحلات</span></a><a class="qad-link" data-page="pilgrims.html" href="./pilgrims.html"><span class="qad-ico">♙</span><span>إدارة المعتمرين</span></a><a class="qad-link" data-page="passports.html" href="./passports.html"><span class="qad-ico">🛂</span><span>جوازات المعتمرين</span></a><a class="qad-link" data-page="agents.html" href="./agents.html"><span class="qad-ico">👥</span><span>إدارة المتعهدين</span></a><a class="qad-link" data-page="supervisors.html" href="./supervisors.html?v=196"><span class="qad-ico">🚌</span><span>المشرفون والسائقون</span></a><a class="qad-link" data-page="archive.html" href="./archive.html"><span class="qad-ico">🗃️</span><span>أرشيف المعتمرين</span></a><div class="qad-section">المالية والإدارة</div><a class="qad-link" data-page="financial.html" href="./financial.html?v=138"><span class="qad-ico">د.ع</span><span>الإدارة المالية</span></a><a class="qad-link" data-page="employees.html" href="./employees.html"><span class="qad-ico">♟</span><span>الموظفون والصلاحيات</span></a><a class="qad-link" data-page="audit.html" href="./audit.html"><span class="qad-ico">▤</span><span>سجل نشاط الموظفين</span></a><div class="qad-foot"><b>قوافل الحرمين للحج والعمرة</b><br>القائمة متاحة من أي صفحة داخل الإدارة.</div></aside>`);}
     return bar;
   }
   async function init(){
@@ -611,8 +611,23 @@ async function login(){
 async function signOut(){try{await db.auth.signOut()}catch(e){console.error('finance signOut',e)}location.href='./internal.html'}
 async function init(){
  try{
-  const {data,error}=await db.auth.getSession();
+  let {data,error}=await db.auth.getSession();
   if(error)throw error;
+  // The internal dashboard explicitly hands the active session to this page.
+  // Restore that handoff before showing the login form if the normal storage
+  // session is not available on this navigation.
+  if(!data?.session){
+   let handoff=null;
+   try{
+    handoff=JSON.parse(sessionStorage.getItem('qawafel_auth_handoff')||'null')
+      ||JSON.parse(localStorage.getItem('qawafel_auth_bridge')||'null');
+   }catch(e){console.warn('finance auth handoff read failed',e)}
+   if(handoff?.access_token&&handoff?.refresh_token){
+    const restored=await db.auth.setSession({access_token:handoff.access_token,refresh_token:handoff.refresh_token});
+    if(!restored.error&&restored.data?.session)data={session:restored.data.session};
+    else console.warn('finance auth handoff restore failed',restored.error);
+   }
+  }
   FINANCE_AUTH_SESSION=data?.session||null;
   if(!FINANCE_AUTH_SESSION?.user?.id){
    $('login').classList.remove('hidden');$('app').classList.add('hidden');
