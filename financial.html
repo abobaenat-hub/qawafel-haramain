@@ -32,7 +32,7 @@ async function saveSupplierPayment(){
  if(wr.error)return alert(wr.error.message);
  await loadAll(); alert('✅ تم حفظ الدفعة وإضافتها إلى رصيد المورد.');
  ['supplierPayAmount','supplierPayBalanceAmount','supplierPayUsdSarRate','supplierPayUsdIqdRate','supplierPayDescription'].forEach(id=>{const el=$(id);if(el)el.value=''}); syncSupplierPaymentFx();
-}async function loadWallet(){const r=await db.from('supplier_wallet_transactions').select('*').order('transaction_date',{ascending:false});WALLET_TX=r.data||[]}function renderWallet(){const g={},summary={};WALLET_TX.forEach(x=>{const key=x.supplier_id+'|'+x.currency;const a=Number(x.amount||0);g[key]=(g[key]||0)+(x.transaction_type==='deposit'?a:-a);if(!summary[x.currency])summary[x.currency]={deposit:0,withdrawal:0,balance:0};summary[x.currency][x.transaction_type==='deposit'?'deposit':'withdrawal']+=a});Object.values(summary).forEach(v=>v.balance=v.deposit-v.withdrawal);const sumKeys=Object.keys(summary);$('walletSummary').innerHTML=sumKeys.map(cur=>{const v=summary[cur];return '<div class="kpi" style="background:#fff;color:var(--text);border:1px solid var(--line)"><small>عملة: '+esc(cur)+'</small><b>الخزين: '+fmt(v.deposit)+'</b><span class="muted">الصرف من الخزين: '+fmt(v.withdrawal)+'<br><span style="color:'+(v.balance>0?'#176644':v.balance<0?'#a33':'#718390')+';font-weight:900">'+(v.balance>0?'🟢 الباقي: لنا عند المورد ':v.balance<0?'🔴 الباقي: المورد يطلبنا ':'⚪ الباقي: الحساب متعادل ')+'<b>'+fmt(Math.abs(v.balance))+'</b> '+esc(cur)+'</span></span></div>'}).join('')||'<div class="muted">لا توجد حركات في خزائن الموردين.</div>';$('walletBalances').innerHTML=Object.entries(g).map(([k,v])=>{const s=SUPPLIERS.find(x=>x.id===k.split('|')[0]);return '<div class="msg"><b>'+esc(s?.name||'—')+'</b>: '+fmt(v)+' '+k.split('|')[1]+'</div>'}).join('')||'<div class="muted">لا توجد أرصدة.</div>';$('walletRows').innerHTML=WALLET_TX.map(x=>{const s=SUPPLIERS.find(a=>a.id===x.supplier_id);return '<tr><td>'+fmtDate(x.transaction_date)+'</td><td>'+esc(s?.name||'—')+'</td><td>'+(x.transaction_type==='deposit'?'إيداع':'سحب')+'</td><td>'+x.currency+'</td><td>'+fmt(x.amount)+'</td><td>'+esc(x.source_amount?fmt(x.source_amount)+' '+x.source_currency:'—')+'</td><td>'+esc(programName(x.program_id))+'</td><td>'+esc(x.description||'')+'</td><td><button class="btn" onclick="editWalletTx(\''+x.id+'\')">✏️ تعديل</button></td></tr>'}).join('')||'<tr><td colspan="9">لا توجد حركات</td></tr>'}async function editWalletTx(id){const x=WALLET_TX.find(a=>a.id===id);if(!x)return;$('walletSupplier').value=x.supplier_id||'';$('walletType').value=x.transaction_type||'deposit';$('walletDate').value=x.transaction_date||dateToday();$('walletCurrency').value=x.currency||'SAR';$('walletAmount').value=x.amount||'';$('walletProgram').value=x.program_id||'';$('walletSourceCurrency').value=x.source_currency||'';$('walletSourceAmount').value=x.source_amount||'';$('walletFxRate').value=x.fx_rate||'';$('walletIqdRate').value=x.currency==='IQD'?1:(x.exchange_rate_to_iqd||'');$('walletDescription').value=x.description||'';window.__editingWalletId=id;$('walletEditor').classList.remove('hidden');const b=document.querySelector('#walletEditor button[onclick="saveWalletTx()"]');if(b)b.textContent='💾 تحديث الحركة';syncWalletFxFields();window.scrollTo({top:0,behavior:'smooth'});}
+}async function loadWallet(){const r=await db.from('supplier_wallet_transactions').select('*').order('transaction_date',{ascending:false});WALLET_TX=r.data||[]}function renderWallet(){const g={},summary={};WALLET_TX.forEach(x=>{const key=x.supplier_id+'|'+x.currency;const a=Number(x.amount||0);g[key]=(g[key]||0)+(x.transaction_type==='deposit'?a:-a);if(!summary[x.currency])summary[x.currency]={deposit:0,withdrawal:0,balance:0};summary[x.currency][x.transaction_type==='deposit'?'deposit':'withdrawal']+=a});Object.values(summary).forEach(v=>v.balance=v.deposit-v.withdrawal);const sumKeys=Object.keys(summary);$('walletSummary').innerHTML=sumKeys.map(cur=>{const v=summary[cur];return '<div class="kpi" style="background:#fff;color:var(--text);border:1px solid var(--line)"><small>عملة: '+esc(cur)+'</small><b>الخزين: '+fmt(v.deposit)+'</b><span class="muted">الصرف من الخزين: '+fmt(v.withdrawal)+'<br><span style="color:'+(v.balance>0?'#176644':v.balance<0?'#a33':'#718390')+';font-weight:900">'+(v.balance>0?'🟢 الباقي: لنا عند المورد ':v.balance<0?'🔴 الباقي: المورد يطلبنا ':'⚪ الباقي: الحساب متعادل ')+'<b>'+fmt(Math.abs(v.balance))+'</b> '+esc(cur)+'</span></span></div>'}).join('')||'<div class="muted">لا توجد حركات في خزائن الموردين.</div>';$('walletBalances').innerHTML=Object.entries(g).map(([k,v])=>{const s=SUPPLIERS.find(x=>x.id===k.split('|')[0]);return '<div class="msg"><b>'+esc(s?.name||'—')+'</b>: '+fmt(v)+' '+k.split('|')[1]+'</div>'}).join('')||'<div class="muted">لا توجد أرصدة.</div>';$('walletRows').innerHTML=WALLET_TX.map(x=>{const s=SUPPLIERS.find(a=>a.id===x.supplier_id);return '<tr><td>'+fmtDate(x.transaction_date)+'</td><td>'+esc(s?.name||'—')+'</td><td>'+(x.transaction_type==='deposit'?'إيداع':'سحب')+'</td><td>'+x.currency+'</td><td>'+fmt(x.amount)+'</td><td>'+esc(x.source_amount?fmt(x.source_amount)+' '+x.source_currency:'—')+'</td><td>'+esc(programName(x.program_id))+'</td><td>'+esc(x.description||'')+'</td><td><button class="btn" onclick="editWalletTx(\''+x.id+'\')">✏️ تعديل</button></td></tr>'}).join('')||'<tr><td colspan="9">لا توجد حركات</td></tr>'}async function editWalletTx(id){if(LEGACY_ACCOUNTING_VIEW)return alert('الأرشيف المحاسبي للعرض فقط.');const x=WALLET_TX.find(a=>a.id===id);if(!x)return;$('walletSupplier').value=x.supplier_id||'';$('walletType').value=x.transaction_type||'deposit';$('walletDate').value=x.transaction_date||dateToday();$('walletCurrency').value=x.currency||'SAR';$('walletAmount').value=x.amount||'';$('walletProgram').value=x.program_id||'';$('walletSourceCurrency').value=x.source_currency||'';$('walletSourceAmount').value=x.source_amount||'';$('walletFxRate').value=x.fx_rate||'';$('walletIqdRate').value=x.currency==='IQD'?1:(x.exchange_rate_to_iqd||'');$('walletDescription').value=x.description||'';window.__editingWalletId=id;$('walletEditor').classList.remove('hidden');const b=document.querySelector('#walletEditor button[onclick="saveWalletTx()"]');if(b)b.textContent='💾 تحديث الحركة';syncWalletFxFields();window.scrollTo({top:0,behavior:'smooth'});}
 function closeWalletEditor(){window.__editingWalletId=null;$('walletEditor').classList.add('hidden');const b=document.querySelector('#walletEditor button[onclick="saveWalletTx()"]');if(b)b.textContent='💾 حفظ الحركة';window.__walletLastEdited=null;}
 
 function walletTargetIqdRate(currency){
@@ -1236,6 +1236,7 @@ async function editCustomerInvoice(id){
  const r=await db.from('customer_invoices').select('*,suppliers(name)').eq('id',id).maybeSingle();
  if(r.error||!r.data)return alert(r.error?.message||'الفاتورة غير موجودة');
  const x=r.data;
+ if(!customerInvoiceInCurrentScope(x))return alert('هذه الفاتورة لا تنتمي إلى نطاق العرض الحالي.');
  if(x.status==='cancelled')return alert('لا يمكن تعديل فاتورة ملغاة.');
  openCustomerInvoiceForm(x);
  const cur=$('invoiceCurrency');
@@ -1332,13 +1333,21 @@ async function saveNewCustomerInvoice(){
   alert('تعذر إصدار الفاتورة بسبب خطأ غير متوقع:\n'+(e?.message||e));
  }
 }
-async function loadCustomerInvoices(){
+async function customerInvoiceInCurrentScope(x){
+ const linkedId=x?.supplier_wallet_tx_id||null;
+ if(linkedId)return WALLET_TX.some(w=>w.id===linkedId);
+ const issued=String(x?.issued_at||'').slice(0,10);
+ if(LEGACY_GENERAL_ARCHIVE)return issued<ACCOUNTING_START_DATE;
+ if(LEGACY_ACCOUNTING_VIEW)return false;
+ return issued>=ACCOUNTING_START_DATE;
+}
+function loadCustomerInvoices(){
  const box=$('customerInvoiceRows'),sum=$('receivableSummary'),msg=$('customerInvoiceMsg');
  if(!box)return;
  box.innerHTML='<tr><td colspan="10" style="text-align:center;padding:20px">جاري تحميل المستحقات...</td></tr>';
  const r=await db.from('customer_invoices').select('*,suppliers(name)').order('issued_at',{ascending:false});
  if(r.error){box.innerHTML='<tr><td colspan="10" class="out">تعذر تحميل الفواتير: '+esc(r.error.message)+'</td></tr>';return}
- const rows=r.data||[];
+ const rows=(r.data||[]).filter(customerInvoiceInCurrentScope);
  const totalsByCur={};
  rows.forEach(x=>{
    if(x.status==='cancelled')return;
@@ -1363,7 +1372,7 @@ async function showCustomerInvoice(id){
  const box=$('customerInvoiceDetail');if(!box)return;
  const r=await db.from('customer_invoices').select('*,suppliers(name)').eq('id',id).maybeSingle();
  if(r.error||!r.data)return alert(r.error?.message||'الفاتورة غير موجودة');
- const x=r.data,pr=await db.from('customer_invoice_payments').select('*').eq('invoice_id',id).order('payment_date',{ascending:false});
+ const x=r.data;if(!customerInvoiceInCurrentScope(x))return alert('هذه الفاتورة لا تنتمي إلى نطاق العرض الحالي.');const pr=await db.from('customer_invoice_payments').select('*').eq('invoice_id',id).order('payment_date',{ascending:false});
  const pays=pr.data||[],rem=Math.max(0,Number(x.amount||0)-Number(x.paid_amount||0)),cur=x.currency||'IQD';
  box.innerHTML='<div class="sectionTitle"><div><h2>🧾 فاتورة '+esc(x.invoice_number)+'</h2><span class="muted">'+esc(x.service_description||'')+'</span></div><div style="display:flex;gap:7px"><button class="btn primary" onclick="printCustomerInvoice(\''+x.id+'\')">🖨️ طباعة</button><button class="btn gold" onclick="editCustomerInvoice(\''+x.id+'\')">✏️ تعديل</button><button class="btn" onclick="$(\'customerInvoiceDetail\').classList.add(\'hidden\')">إغلاق</button></div></div>'+
  '<div class="grid3" style="margin-top:12px"><div class="msg"><b>العميل</b><br>'+esc(x.buyer_name||'—')+'</div><div class="msg"><b>المورد</b><br>'+esc(x.suppliers?.name||'—')+'</div><div class="msg"><b>المرجع</b><br>'+esc(x.notes||'—')+'</div></div>'+
@@ -1377,7 +1386,7 @@ async function showCustomerInvoice(id){
 async function registerCustomerInvoicePayment(id){
  if(LEGACY_ACCOUNTING_VIEW)return alert('الأرشيف المحاسبي للعرض فقط.');
  const r=await db.from('customer_invoices').select('*').eq('id',id).maybeSingle();if(r.error||!r.data)return alert(r.error?.message||'الفاتورة غير موجودة');
- const x=r.data,cur=x.currency||'IQD',remaining=Math.max(0,Number(x.amount||0)-Number(x.paid_amount||0));
+ const x=r.data;if(!customerInvoiceInCurrentScope(x))return alert('هذه الفاتورة لا تنتمي إلى نطاق العرض الحالي.');const cur=x.currency||'IQD',remaining=Math.max(0,Number(x.amount||0)-Number(x.paid_amount||0));
  if(!remaining)return alert('الفاتورة مسددة بالكامل.');
  const amount=Number(prompt('المتبقي: '+fmt(remaining)+' '+cur+'\\nأدخل المبلغ المقبوض فعليًا:',remaining));
  if(!amount||amount<=0||amount>remaining+0.000001)return alert('المبلغ غير صحيح.');
