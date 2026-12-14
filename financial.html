@@ -774,7 +774,7 @@ function expenseRows(O=officialTx()){
  return [...manual,...wallet].sort((a,b)=>new Date(b.transaction_date)-new Date(a.transaction_date));
 }
 function editManualExpense(id){
- const x=TX.find(a=>a.id===id&&a.direction==='out'&&a.source_type==='manual');if(!x)return;if(x._accounting_partial||LEGACY_ACCOUNTING_VIEW)return alert('لا يمكن تعديل حركة أرشيفية أو حصة جزئية من هذا العرض.');if(x._accounting_partial||LEGACY_ACCOUNTING_VIEW)return alert('لا يمكن تعديل حركة أرشيفية أو حصة جزئية من هذا العرض.');
+ const x=TX.find(a=>a.id===id&&a.direction==='out'&&a.source_type==='manual');if(!x)return;if(x._accounting_partial||LEGACY_ACCOUNTING_VIEW)return alert('لا يمكن تعديل حركة أرشيفية أو حصة جزئية من هذا العرض.');
  closeExpenseEditor();
  const current=txProgramAllocations(x),shared=current.length>1;
  const wrap=document.createElement('div');wrap.id='expenseEditor';wrap.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.48);z-index:999999;display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl';
@@ -842,7 +842,7 @@ async function saveEditedExpense(id){
  }
  closeExpenseEditor();await loadAll();alert('✅ تم تعديل الصرفية وتوزيعها على الرحلة/الرحلات.');
 }async function deleteManualExpense(id){
- const x=TX.find(a=>a.id===id&&a.direction==='out'&&a.source_type==='manual');if(!x)return;if(x._accounting_partial||LEGACY_ACCOUNTING_VIEW)return alert('لا يمكن حذف حركة أرشيفية أو حصة جزئية من هذا العرض.');if(x._accounting_partial||LEGACY_ACCOUNTING_VIEW)return alert('لا يمكن حذف حركة أرشيفية أو حصة جزئية من هذا العرض.');
+ const x=TX.find(a=>a.id===id&&a.direction==='out'&&a.source_type==='manual');if(!x)return;if(x._accounting_partial||LEGACY_ACCOUNTING_VIEW)return alert('لا يمكن حذف حركة أرشيفية أو حصة جزئية من هذا العرض.');
  if(!confirm('⚠️ هل أنت متأكد من حذف هذه الصرفية؟\\n\\nالمبلغ: '+fmt(x.amount)+' '+x.currency+'\\nالبيان: '+(x.description||'')+'\\n\\nسيتم حذف الحركة نهائيًا من السجل المالي.'))return;
  const r=await db.from('finance_transactions').delete().eq('id',id).eq('source_type','manual').eq('direction','out').select('id');
  if(r.error){alert('تعذر حذف الحركة: '+r.error.message);return}
@@ -971,7 +971,7 @@ function printSelectedTripExpenses(){
  w.document.close();w.focus();
 }
 function renderSharedExpenses(){
- const rows=TX.filter(x=>x.direction==='out'&&txProgramAllocations(x).length>1).sort((a,b)=>new Date(b.transaction_date)-new Date(a.transaction_date));
+ const rows=TX.filter(x=>x.direction==='out'&&(txProgramAllocations(x).length>1||x._accounting_partial)).sort((a,b)=>new Date(b.transaction_date)-new Date(a.transaction_date));
  const total=rows.reduce((n,x)=>n+Number(x.amount||0),0);
  $('sharedExpensesSummary').innerHTML=rows.length
   ? '🔗 يوجد <b>'+rows.length+'</b> مصروف مشترك مسجل. <span class="muted">إجمالي الحصص الظاهرة ضمن نطاق العرض: <b>'+fmt(total)+'</b> (كل حصة رحلة محسوبة مرة واحدة).</span>'
