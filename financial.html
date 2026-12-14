@@ -611,8 +611,23 @@ async function login(){
 async function signOut(){try{await db.auth.signOut()}catch(e){console.error('finance signOut',e)}location.href='./internal.html'}
 async function init(){
  try{
-  const {data,error}=await db.auth.getSession();
+  let {data,error}=await db.auth.getSession();
   if(error)throw error;
+  // The internal dashboard explicitly hands the active session to this page.
+  // Restore that handoff before showing the login form if the normal storage
+  // session is not available on this navigation.
+  if(!data?.session){
+   let handoff=null;
+   try{
+    handoff=JSON.parse(sessionStorage.getItem('qawafel_auth_handoff')||'null')
+      ||JSON.parse(localStorage.getItem('qawafel_auth_bridge')||'null');
+   }catch(e){console.warn('finance auth handoff read failed',e)}
+   if(handoff?.access_token&&handoff?.refresh_token){
+    const restored=await db.auth.setSession({access_token:handoff.access_token,refresh_token:handoff.refresh_token});
+    if(!restored.error&&restored.data?.session)data={session:restored.data.session};
+    else console.warn('finance auth handoff restore failed',restored.error);
+   }
+  }
   FINANCE_AUTH_SESSION=data?.session||null;
   if(!FINANCE_AUTH_SESSION?.user?.id){
    $('login').classList.remove('hidden');$('app').classList.add('hidden');
