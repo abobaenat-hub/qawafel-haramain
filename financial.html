@@ -306,7 +306,7 @@ async function saveWalletTx(){
   async function init(){
     if(!window.supabase) return;
     const bar=boot();
-    const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+    const db=window.qawafelDb||(window.qawafelDb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY));
     const labels={super_admin:'مدير عام',manager:'مدير',booking_staff:'موظف الحجوزات والمعتمرين',finance:'موظف المالية',trips:'موظف الرحلات',visa:'موظف التأشيرات',archive:'موظف الأرشيف',agents:'موظف المتعهدين',supervisors:'إدارة المشرفين والسائقين',nusuk:'موظف نسك',supervisor:'مشرف رحلة'};
     const dash=document.getElementById('qgaDashboard'); if(PAGE_TITLE==='لوحة الإدارة') dash.style.display='none';
     document.getElementById('qgaLogout').onclick=async()=>{await db.auth.signOut();location.href='./internal.html';};
@@ -546,7 +546,7 @@ function qawafelUserId(){
  try{const part=token.split('.')[1];if(!part)return null;const base64=part.replace(/-/g,'+').replace(/_/g,'/');const payload=JSON.parse(atob(base64+'='.repeat((4-base64.length%4)%4)));return payload?.sub||null}
  catch(e){console.error('finance auth user decode',e);return null}
 }
-const db=window.supabase.createClient(U,K);
+const db=window.qawafelDb||(window.qawafelDb=window.supabase.createClient(U,K));
 db.auth.onAuthStateChange((_event,session)=>{FINANCE_AUTH_SESSION=session||null;});
 let editingCustomerInvoiceId=null;
 const FOCUS_PROGRAM_ID=new URLSearchParams(location.search).get('program')||'';
