@@ -347,7 +347,7 @@ async function saveWalletTx(){
 <h1>💰 المالية</h1><p>النظام المحاسبي الجديد يبدأ من رحلة 1/12/2026 وما بعدها. الرحلات الأقدم محفوظة في الأرشيف ولا تدخل في أرصدة هذا النظام.</p>
 <div class="kpis">
 <div class="kpi"><small>الوارد الفعلي</small><b id="inTotal" style="font-size:14px;line-height:1.7">0</b></div>
-<div class="kpi"><small>الصرف الفعلي (د.ع)</small><b id="outTotal" style="font-size:14px;line-height:1.7">0 د.ع</b></div>
+<div class="kpi"><small>الصرف الفعلي</small><b id="outTotal" style="font-size:14px;line-height:1.7">0 د.ع</b></div>
 <div class="kpi"><small>صافي حركة النقد</small><b id="netTotal" style="font-size:14px;line-height:1.7">0</b></div>
 <div class="kpi"><small>ذمم المعتمرين</small><b id="dueTotal">0</b></div>
 <div class="kpi"><small>حركات مسجلة</small><b id="txCount">0</b></div>
@@ -835,7 +835,828 @@ function getSharedAllocations(){
  return {rows:ids.map((id,i)=>({program_id:id,allocated_amount:Number(parts[i].toFixed(2))}))};
 }
 function officialTx(){return TX;}function renderSettlement(){const box=$('settlementRows');if(!box)return;box.innerHTML=COMPLETED_PENDING.map(p=>{const bs=BOOK.filter(b=>b.program_id===p.id),sales=bs.reduce((s,b)=>s+Number(b.total_amount||0),0),paid=bs.reduce((s,b)=>s+bookingPaid(b.id),0),due=Math.max(0,sales-paid),cur=p.currency||'IQD';return '<div class="msg" style="margin-bottom:10px"><b>'+esc(p.title)+'</b><br>عدد الحجوزات: '+bs.length+' — إجمالي الحجوزات: '+fmt(sales)+' '+esc(cur)+' — المقبوض: '+fmt(paid)+' '+esc(cur)+' — المتبقي: '+fmt(due)+' '+esc(cur)+'<br><span class="muted">هذه الرحلة ضمن المحاسبة الجديدة، وتبقى حركاتها ضمن السجل الرسمي.</span></div>'}).join('')||'<div class="msg">لا توجد رحلات مكتملة ضمن النظام المحاسبي الجديد حاليًا.</div>'}function moneyByCurrency(rows){const g={};rows.forEach(x=>{const cur=x.currency||'IQD';g[cur]=(g[cur]||0)+Number(x.amount||0)});const labels={IQD:'د.ع',SAR:'ر.س',USD:'$'};return Object.entries(g).map(([cur,v])=>fmt(v)+' '+(labels[cur]||cur)).join(' — ')||'0'}
-function netByCurrency(rowsIn,rowsOut){const labels={IQD:'د.ع',SAR:'ر.س',USD:'$'};return ['IQD','SAR','USD'].map(cur=>{const i=rowsIn.filter(x=>(x.currency||'IQD')===cur).reduce((s,x)=>s+Number(x.amount||0),0),o=rowsOut.filter(x=>(x.currency||'IQD')===cur).reduce((s,x)=>s+Number(x.amount||0),0),n=i-o;return fmt(n)+' '+labels[cur]}).join('<br>')}
+function netByCurrency(rowsIn,rowsOut){const labels={IQD:'د.ع',SAR:'ر.س',USD:'
+function expenseRows(O=officialTx()){
+ const manual=O.filter(x=>x.direction==='out').map(x=>({...x,_source:'النظام المالي'}));
+ const wallet=WALLET_TX.filter(x=>x.transaction_type==='withdrawal').map(x=>{
+  const s=SUPPLIERS.find(a=>a.id===x.supplier_id);
+  return {id:'wallet_'+x.id,direction:'out',category:'supplier_payment',description:x.description||'استخدام من رصيد المورد',party_name:s?.name||'—',amount:x.amount,currency:x.currency,transaction_date:x.transaction_date,program_id:x.program_id,_source:'خزينة المورد'};
+ });
+ return [...manual,...wallet].sort((a,b)=>new Date(b.transaction_date)-new Date(a.transaction_date));
+}
+function editManualExpense(id){
+ const x=TX.find(a=>a.id===id&&a.direction==='out'&&a.source_type==='manual');if(!x)return;if(x._accounting_partial||LEGACY_ACCOUNTING_VIEW)return alert('لا يمكن تعديل حركة أرشيفية أو حصة جزئية من هذا العرض.');
+ closeExpenseEditor();
+ const current=txProgramAllocations(x),shared=current.length>1;
+ const wrap=document.createElement('div');wrap.id='expenseEditor';wrap.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.48);z-index:999999;display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl';
+ const card=document.createElement('div');card.style.cssText='background:#fff;padding:20px;border-radius:16px;width:min(560px,96vw);max-height:92vh;overflow:auto;box-shadow:0 25px 70px rgba(0,0,0,.25)';
+ const title=document.createElement('h3');title.textContent='✏️ تعديل الصرفية';title.style.margin='0 0 16px';
+ const label=t=>{const l=document.createElement('label');l.textContent=t;l.style.display='block';l.style.margin='10px 0 6px';return l};
+ const input=(type,val)=>{const e=document.createElement('input');e.type=type;e.value=val??'';e.style.cssText='width:100%;padding:10px;margin:0 0 6px;box-sizing:border-box';return e};
+ const lp=label('الرحلة / الرحلات');
+ const mode=document.createElement('select');mode.id='editExpenseMode';mode.style.cssText='width:100%;padding:10px;margin:0 0 8px';mode.innerHTML='<option value="single">رحلة واحدة</option><option value="shared">مصروف مشترك</option>';mode.value=shared?'shared':'single';
+ const program=document.createElement('select');program.id='editExpenseProgram';program.style.cssText='width:100%;padding:10px;margin:0 0 8px';program.innerHTML='<option value="">بدون رحلة</option>'+ACCOUNTING_PROGS.map(p=>'<option value="'+p.id+'">'+esc(p.title)+' — '+esc(p.departure_date||'')+'</option>').join('');
+ program.value=shared?'':(current[0]?.program_id||x.program_id||'');
+ const multi=document.createElement('select');multi.id='editExpenseSharedPrograms';multi.multiple=true;multi.size=5;multi.style.cssText='width:100%;padding:8px;margin:0 0 8px';multi.innerHTML=ACCOUNTING_PROGS.map(p=>'<option value="'+p.id+'">'+esc(p.title)+' — '+esc(p.departure_date||'')+'</option>').join('');
+ current.forEach(a=>{const o=[...multi.options].find(z=>z.value===a.program_id);if(o)o.selected=true});
+ const la=label('المبلغ'),amount=input('number',Number(x.amount||0));amount.id='editExpenseAmount';
+ const ld=label('البيان'),desc=input('text',x.description||'');desc.id='editExpenseDescription';
+ const ldt=label('التاريخ'),date=input('date',String(x.transaction_date||'').slice(0,10));date.id='editExpenseDate';
+ const allocBox=document.createElement('div');allocBox.id='editSharedAllocations';
+ const renderEditAlloc=()=>{
+   if(mode.value!=='shared'){multi.style.display='none';allocBox.innerHTML='';return}
+   multi.style.display='block';
+   const ids=[...multi.selectedOptions].map(o=>o.value);
+   if(ids.length<2){allocBox.innerHTML='<div class="msg">اختر رحلتين أو أكثر.</div>';return}
+   const oldMap=new Map(current.map(a=>[a.program_id,Number(a.allocated_amount||0)]));
+   allocBox.innerHTML=ids.map(id=>'<div style="display:grid;grid-template-columns:1fr 180px;gap:8px;align-items:center;margin:6px 0"><label><b>'+esc(programName(id))+'</b></label><input class="edit-shared-alloc" data-program-id="'+id+'" type="number" min="0" step="0.01" value="'+(oldMap.get(id)||0)+'"></div>').join('');
+   const total=Number(amount.value||0),sum=[...allocBox.querySelectorAll('.edit-shared-alloc')].reduce((n,e)=>n+Number(e.value||0),0);
+   allocBox.insertAdjacentHTML('beforeend','<div class="msg">مجموع التوزيع: <b>'+fmt(sum)+' '+esc(x.currency||'IQD')+'</b> — المبلغ: '+fmt(total)+' '+esc(x.currency||'IQD')+'</div>');
+ };
+ mode.onchange=renderEditAlloc;multi.onchange=renderEditAlloc;amount.oninput=renderEditAlloc;
+ renderEditAlloc();
+ const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;justify-content:flex-start;flex-wrap:wrap;margin-top:8px';
+ const cancel=document.createElement('button');cancel.type='button';cancel.className='btn';cancel.textContent='إلغاء';cancel.onclick=closeExpenseEditor;
+ const save=document.createElement('button');save.type='button';save.className='btn primary';save.textContent='💾 حفظ التعديل';save.onclick=()=>saveEditedExpense(id);
+ actions.append(cancel,save);card.append(title,lp,mode,program,multi,allocBox,la,amount,ld,desc,ldt,date,actions);wrap.appendChild(card);document.body.appendChild(wrap);
+ renderEditAlloc();
+ wrap.addEventListener('click',e=>{if(e.target===wrap)closeExpenseEditor()});
+}
+function closeExpenseEditor(){const x=document.getElementById('expenseEditor');if(x)x.remove()}
+async function saveEditedExpense(id){
+ const x=TX.find(a=>a.id===id&&a.direction==='out'&&a.source_type==='manual');if(!x)return;
+ const amount=Number(document.getElementById('editExpenseAmount')?.value||0);
+ const description=(document.getElementById('editExpenseDescription')?.value||'').trim();
+ const date=document.getElementById('editExpenseDate')?.value;
+ const mode=document.getElementById('editExpenseMode')?.value||'single';
+ if(!amount||amount<=0){alert('المبلغ غير صحيح.');return}
+ if(!date){alert('اختر التاريخ.');return}
+ if(date<ACCOUNTING_START_DATE){alert('لا يمكن إرجاع صرفية النظام الجديد إلى تاريخ يسبق 1/12/2026.');return}
+ let rows=[];
+ if(mode==='shared'){
+   const ids=[...document.getElementById('editExpenseSharedPrograms').selectedOptions].map(o=>o.value);
+   if(ids.length<2){alert('اختر رحلتين أو أكثر.');return}
+   rows=[...document.querySelectorAll('.edit-shared-alloc')].map(e=>({program_id:e.dataset.programId,allocated_amount:Number(e.value||0)}));
+   const sum=rows.reduce((n,r)=>n+r.allocated_amount,0);
+   if(rows.some(r=>r.allocated_amount<=0)||Math.abs(sum-amount)>0.005){alert('يجب أن يكون مجموع حصص الرحلات مساويًا للمبلغ الكلي وأكبر من صفر لكل رحلة.');return}
+ }else{
+   const pid=document.getElementById('editExpenseProgram')?.value||null;
+   if(pid)rows=[{program_id:pid,allocated_amount:amount}];
+ }
+ const r=await db.from('finance_transactions').update({amount,description:description||x.description,transaction_date:new Date(date+'T12:00:00').toISOString(),program_id:rows.length===1?rows[0].program_id:null}).eq('id',id).eq('source_type','manual').eq('direction','out');
+ if(r.error){alert(r.error.message);return}
+ const d=await db.from('finance_transaction_programs').delete().eq('finance_transaction_id',id);
+ if(d.error){alert('تم تعديل الحركة لكن تعذر تحديث ربط الرحلات: '+d.error.message);await loadAll();return}
+ if(rows.length){
+   const ins=await db.from('finance_transaction_programs').insert(rows.map(r=>({finance_transaction_id:id,program_id:r.program_id,allocated_amount:r.allocated_amount,allocated_amount_iqd:x.currency==='IQD'?r.allocated_amount:null})));
+   if(ins.error){alert('تم تعديل الحركة لكن تعذر حفظ توزيع الرحلات: '+ins.error.message);await loadAll();return}
+ }
+ closeExpenseEditor();await loadAll();alert('✅ تم تعديل الصرفية وتوزيعها على الرحلة/الرحلات.');
+}async function deleteManualExpense(id){
+ const x=TX.find(a=>a.id===id&&a.direction==='out'&&a.source_type==='manual');if(!x)return;if(x._accounting_partial||LEGACY_ACCOUNTING_VIEW)return alert('لا يمكن حذف حركة أرشيفية أو حصة جزئية من هذا العرض.');
+ if(!confirm('⚠️ هل أنت متأكد من حذف هذه الصرفية؟\\n\\nالمبلغ: '+fmt(x.amount)+' '+x.currency+'\\nالبيان: '+(x.description||'')+'\\n\\nسيتم حذف الحركة نهائيًا من السجل المالي.'))return;
+ const r=await db.from('finance_transactions').delete().eq('id',id).eq('source_type','manual').eq('direction','out').select('id');
+ if(r.error){alert('تعذر حذف الحركة: '+r.error.message);return}
+ if(!r.data||!r.data.length){alert('لم يتم حذف الحركة. تحقق من الصلاحيات ثم أعد المحاولة.');return}
+ await loadAll();alert('✅ تم حذف الصرفية من السجل المالي وآخر الحركات.');
+}
+
+async function editWalletExpense(id){
+ const x=WALLET_TX.find(a=>a.id===id&&a.transaction_type==='withdrawal');if(!x)return;if(LEGACY_ACCOUNTING_VIEW)return alert('الأرشيف المحاسبي للعرض فقط.');
+ const amount=prompt('المبلغ الحالي: '+fmt(x.amount)+' '+x.currency+'\nأدخل المبلغ الجديد:',x.amount);if(amount===null)return;
+ const n=Number(String(amount).replace(/,/g,''));if(!n||n<=0){alert('المبلغ غير صحيح.');return}
+ const description=prompt('البيان الحالي:\n'+(x.description||'')+'\n\nأدخل البيان الجديد:',x.description||'');if(description===null)return;
+ const date=prompt('التاريخ الحالي: '+fmtDate(x.transaction_date)+'\nأدخل التاريخ الجديد بصيغة YYYY-MM-DD:',String(x.transaction_date).slice(0,10));if(date===null)return;
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){alert('صيغة التاريخ غير صحيحة.');return}
+ if(date<ACCOUNTING_START_DATE){alert('لا يمكن إرجاع حركة النظام الجديد إلى تاريخ يسبق 1/12/2026.');return}
+ const oldAmount=Number(x.amount||0),oldIqd=Number(x.amount_iqd||0),rate=oldAmount>0&&oldIqd>0?oldIqd/oldAmount:0;
+ const r=await db.from('supplier_wallet_transactions').update({amount:n,amount_iqd:rate?Number((n*rate).toFixed(2)):oldIqd,description:description.trim()||x.description,transaction_date:new Date(date+'T12:00:00').toISOString()}).eq('id',id).eq('transaction_type','withdrawal');
+ if(r.error){alert(r.error.message);return} await loadAll();alert('✅ تم تعديل حركة خزينة المورد.');
+}
+function renderTripFocus(){
+ const panel=$('tripFocusPanel');if(!panel)return;
+ if(!FOCUS_PROGRAM_ID){panel.classList.add('hidden');return}
+ const p=PROGS.find(x=>x.id===FOCUS_PROGRAM_ID);if(!p){panel.classList.add('hidden');return}
+ panel.classList.remove('hidden');
+ $('tripFocusTitle').textContent=(LEGACY_ACCOUNTING_VIEW?'🗃️ أرشيف مالية الرحلة — ':'💰 ملخص مالية الرحلة — ')+(p.title||'');
+ $('tripFocusSub').textContent='🗓 '+(p.departure_date||'غير محدد')+' · '+(p.travel_type==='جو'?'✈️ طيران':p.travel_type==='بر'?'🚌 بر':p.travel_type||'—')+' · الرحلة المختارة فقط';
+
+ const expenses=expenseRowsForProgram(FOCUS_PROGRAM_ID);
+ const directIncome=TX.filter(x=>x.direction==='in'&&x.program_id===FOCUS_PROGRAM_ID);
+ const tripBookings=BOOK.filter(b=>b.program_id===FOCUS_PROGRAM_ID);
+ const bookingIds=new Set(tripBookings.map(b=>b.id));
+ const pilgrimPayments=PAY.filter(x=>bookingIds.has(x.booking_id));
+
+ const expenseIqd=expenses.reduce((n,x)=>n+Number(x.currency==='IQD'?x.amount:x.amount_iqd||0),0);
+ const directIncomeByCurrency={};
+ directIncome.forEach(x=>{const cur=x.currency||'IQD';directIncomeByCurrency[cur]=(directIncomeByCurrency[cur]||0)+Number(x.amount||0)});
+ const pilgrimIncomeIqd=pilgrimPayments.reduce((n,x)=>n+Number(x.currency==='IQD'?x.amount:0),0);
+ const directIncomeIqd=directIncome.reduce((n,x)=>n+Number(x.currency==='IQD'?x.amount:x.amount_iqd||0),0);
+ const totalIncomeIqd=directIncomeIqd+pilgrimIncomeIqd;
+ const netIqd=totalIncomeIqd-expenseIqd;
+ const incomeText=Object.entries(directIncomeByCurrency).map(([c,v])=>fmt(v)+' '+c).join(' — ')||'0';
+
+ $('tripFocusSummary').innerHTML=
+   '<div class="kpi"><small>🟢 الوارد الفعلي</small><b>'+fmt(totalIncomeIqd)+' د.ع</b><span class="muted">يشمل قبض المعتمرين + الوارد المالي المباشر</span></div>'+
+   '<div class="kpi"><small>🔴 صرف الرحلة</small><b>'+fmt(expenseIqd)+' د.ع</b><span class="muted">'+expenses.length+' حركة صرف</span></div>'+
+   '<div class="kpi"><small>📊 صافي الرحلة</small><b style="color:'+(netIqd>=0?'#176644':'#a33')+'">'+fmt(netIqd)+' د.ع</b><span class="muted">الوارد − الصرف</span></div>'+
+   '<div class="kpi"><small>👤 قبض المعتمرين</small><b>'+fmt(pilgrimIncomeIqd)+' د.ع</b><span class="muted">'+pilgrimPayments.length+' دفعة فعلية</span></div>'+
+   '<div class="kpi"><small>💵 وارد مالي مباشر</small><b style="font-size:13px">'+esc(incomeText)+'</b><span class="muted">'+directIncome.length+' حركة</span></div>';
+
+ const incomeRows=[
+   ...directIncome.map(x=>({...x,_movement:'وارد مباشر',_source:'الإدارة المالية',_iqd:Number(x.currency==='IQD'?x.amount:x.amount_iqd||0),_party:x.party_name||'—'})),
+   ...pilgrimPayments.map(x=>({...x,_movement:'قبض معتمر',_source:'سداد المعتمرين',_iqd:Number(x.currency==='IQD'?x.amount:0),_party:(BOOK.find(b=>b.id===x.booking_id)?.full_name)||'—',description:x.notes||'دفعة معتمر'}))
+ ];
+ const expenseRows=expenses.map(x=>({...x,_movement:'صرف',_iqd:Number(x.currency==='IQD'?x.amount:x.amount_iqd||0),_source:x._source,_party:x.party_name||'—'}));
+ const rows=[...incomeRows,...expenseRows].sort((a,b)=>new Date(b.transaction_date||b.payment_date)-new Date(a.transaction_date||a.payment_date));
+
+ $('tripFocusRows').innerHTML=rows.map(x=>{
+   const d=x.transaction_date||x.payment_date;
+   const isIn=x._movement!=='صرف';
+   return '<tr><td>'+fmtDate(d)+'</td><td class="'+(isIn?'in':'out')+'">'+(isIn?'🟢 ':'🔴 ')+esc(x._movement)+'</td><td>'+esc(x.description||x.notes||'—')+'</td><td>'+esc(x._party||'—')+'</td><td>'+fmt(x.amount)+' '+esc(x.currency||'IQD')+'</td><td><span class="pill">'+esc(x._source)+'</span></td><td>'+fmt(x._iqd)+' د.ع</td></tr>';
+ }).join('')||'<tr><td colspan="7" style="text-align:center;padding:20px">لا توجد واردات أو صرفيات مرتبطة بهذه الرحلة حاليًا.</td></tr>';
+}
+function expenseRowsForProgram(programId){
+ const manual=[];
+ TX.filter(x=>x.direction==='out').forEach(x=>{
+  const allocs=txProgramAllocations(x);
+  if(programId){
+   const a=allocs.find(r=>r.program_id===programId);
+   if(!a)return;
+   manual.push({...x,_source:'النظام المالي',_allocated:true,_allocation_program_id:programId,amount:Number(a.allocated_amount||0),amount_iqd:x.currency==='IQD'?Number(a.allocated_amount||0):null,program_id:programId});
+  }else{
+   manual.push({...x,_source:'النظام المالي',_allocated:allocs.length>1,_programNames:programNamesForTx(x)});
+  }
+ });
+ const wallet=WALLET_TX.filter(x=>x.transaction_type==='withdrawal'&&(!programId||x.program_id===programId)).map(x=>{
+  const sup=SUPPLIERS.find(a=>a.id===x.supplier_id);
+  return {id:'wallet_'+x.id,direction:'out',category:'supplier_payment',description:x.description||'استخدام من رصيد المورد',party_name:sup?.name||'—',amount:x.amount,currency:x.currency,transaction_date:x.transaction_date,program_id:x.program_id,_source:'خزينة المورد',amount_iqd:x.amount_iqd};
+ });
+ return [...manual,...wallet].sort((a,b)=>new Date(b.transaction_date)-new Date(a.transaction_date));
+}
+function fillExpenseProgramFilter(){
+ const el=$('expenseProgramFilter');if(!el)return;
+ const cur=el.value||FOCUS_PROGRAM_ID||'';
+ el.innerHTML='<option value="">كل الرحلات الحالية</option>'+ACCOUNTING_PROGS.map(p=>'<option value="'+p.id+'">'+esc(p.title)+' — '+esc(p.departure_date||'')+'</option>').join(''); el.value=cur;
+}
+function showExpenseDetails(id){
+ const selected=$('expenseProgramFilter')?.value||'';
+ const arr=expenseRowsForProgram(selected);
+ const x=arr.find(a=>String(a.id)===String(id)); if(!x)return;
+ const isWallet=x._source==='خزينة المورد';
+ const notes=isWallet?(x.description||'—'):(x.notes||'—');
+ const programs=x._allocated?txProgramAllocations(x).map(a=>'<div><b>'+esc(programName(a.program_id))+'</b> — '+fmt(a.allocated_amount)+' '+esc(x.currency||'IQD')+'</div>').join(''):(x._programNames||programName(x.program_id)||'—');
+ const payment=isWallet?'سحب من خزينة المورد':(x.payment_method||'—');
+ const ref=x.reference||x.invoice_number||'—';
+ const html='<div class="expense-detail-overlay" id="expenseDetailModal" role="dialog" aria-modal="true"><div class="expense-detail-card"><div class="expense-detail-head"><div><h2>📄 تفاصيل المصروف</h2><small>'+esc(x._source||'—')+'</small></div><button type="button" class="btn" onclick="closeExpenseDetails()">✕ إغلاق</button></div><div class="expense-detail-grid"><div class="expense-detail-item"><span>التاريخ</span><b>'+esc(fmtDate(x.transaction_date)||'—')+'</b></div><div class="expense-detail-item"><span>نوع الصرف</span><b>'+esc(catLabel[x.category]||x.category||'مصروف')+'</b></div><div class="expense-detail-item"><span>الطرف</span><b>'+esc(x.party_name||'—')+'</b></div><div class="expense-detail-item"><span>المبلغ</span><b>'+fmt(x.amount)+' '+esc(x.currency||'IQD')+'</b></div><div class="expense-detail-item"><span>طريقة الدفع</span><b>'+esc(payment)+'</b></div><div class="expense-detail-item"><span>المرجع</span><b>'+esc(ref)+'</b></div><div class="expense-detail-item" style="grid-column:1/-1"><span>البيان</span><b>'+esc(x.description||'—')+'</b></div></div><div class="expense-detail-notes"><h3>📝 الملاحظات والتفاصيل</h3><div>'+esc(notes)+'</div></div><div class="expense-detail-alloc"><h3>🚌 الرحلة</h3>'+programs+'</div></div></div>';
+ document.getElementById('expenseDetailModal')?.remove();
+ document.body.insertAdjacentHTML('beforeend',html);
+}
+function closeExpenseDetails(){document.getElementById('expenseDetailModal')?.remove()}
+function renderExpenseTable(){
+ const selected=$('expenseProgramFilter')?.value||'';
+ const arr=expenseRowsForProgram(selected);
+ $('expenseRows').innerHTML=arr.map(x=>{
+  const details='<button type="button" class="btn green" data-exp-action="details" data-exp-id="'+x.id+'">📄 التفاصيل</button>';
+  const edit=x._source==='النظام المالي'&&x.source_type==='manual'
+   ?details+' <button type="button" class="btn" data-exp-action="edit" data-exp-id="'+x.id+'">✏️ تعديل</button> <button type="button" class="btn" data-exp-action="delete" data-exp-id="'+x.id+'" style="color:#a00">🗑️ حذف</button>'
+   :x._source==='خزينة المورد'
+   ?details+' <button type="button" class="btn" data-exp-action="wallet-edit" data-exp-id="'+x.id.replace('wallet_','')+'">✏️ تعديل</button> <button type="button" class="btn" data-exp-action="wallet-delete" data-exp-id="'+x.id.replace('wallet_','')+'" style="color:#a00">🗑️ حذف</button>'
+   :details;
+  return '<tr><td>'+fmtDate(x.transaction_date)+'</td><td class="out">🔴 '+esc(catLabel[x.category]||x.category)+'</td><td>'+esc(x.description||'')+'</td><td>'+esc(x.party_name||'—')+'</td><td class="out">'+fmt(x.amount)+' '+esc(x.currency||'')+'</td><td>'+esc(x._allocated?programNamesForTx(x):(x._programNames||programName(x.program_id)))+(x._allocated?' <span class="pill">مشترك</span>':'')+'</td><td><span class="pill">'+esc(x._source)+'</span></td><td>'+edit+'</td></tr>';
+ }).join('')||'<tr><td colspan="8" style="text-align:center;padding:18px">لا توجد صرفيات مرتبطة بالاختيار.</td></tr>';
+}
+function printSelectedTripExpenses(){
+ const programId=$('expenseProgramFilter')?.value||'';
+ if(!programId)return alert('اختر الرحلة أولاً لطباعة صرفياتها فقط.');
+ const trip=PROGS.find(p=>p.id===programId);
+ const rows=expenseRowsForProgram(programId);
+ if(!rows.length)return alert('لا توجد صرفيات مسجلة لهذه الرحلة.');
+ const totals={};
+ rows.forEach(x=>{const cur=x.currency||'IQD';totals[cur]=(totals[cur]||0)+Number(x.amount||0)});
+ const totalHtml=Object.entries(totals).map(([cur,value])=>'<span style="display:inline-block;border:1px solid #d8e1e7;border-radius:8px;padding:8px 12px;margin:4px"><b>'+fmt(value)+' '+esc(cur)+'</b></span>').join('');
+ const bodyRows=rows.map((x,i)=>{const details=x._source==='خزينة المورد'?(x.description||'—'):(x.notes||'—');return '<tr><td>'+(i+1)+'</td><td>'+esc(fmtDate(x.transaction_date)||'—')+'</td><td>'+esc(catLabel[x.category]||x.category||'مصروف')+'</td><td>'+esc(x.description||'—')+'</td><td>'+esc(details)+'</td><td>'+esc(x.party_name||'—')+'</td><td>'+fmt(x.amount)+' '+esc(x.currency||'IQD')+'</td><td>'+esc(x._source||'—')+'</td></tr>'}).join('');
+ const w=window.open('','_blank','width=1100,height=850');
+ if(!w)return alert('يرجى السماح بالنوافذ المنبثقة حتى تتمكن من طباعة الصرفيات.');
+ w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>صرفيات الرحلة - '+esc(trip?.title||'')+'</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#253746;margin:0;padding:22px}.head{text-align:center;border-bottom:2px solid #253746;padding:0 0 12px}.head h1{font-size:21px;margin:0 0 7px}.head h2{font-size:17px;margin:5px 0}.meta{display:flex;justify-content:space-between;gap:12px;margin:14px 0;font-size:12px}.summary{margin:12px 0 18px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #d9e2e8;padding:8px;text-align:right;font-size:11px;vertical-align:top}th{background:#eef3f6}.foot{text-align:center;margin-top:20px;font-size:10px;color:#718390}@page{size:A4 portrait;margin:12mm}@media print{body{padding:0}.no-print{display:none}}</style></head><body><div class="head"><h1>شركة قوافل الحرمين للحج والعمرة</h1><h2>كشف صرفيات الرحلة</h2><b>'+esc(trip?.title||'—')+'</b></div><div class="meta"><span>تاريخ الطباعة: '+esc(new Date().toLocaleDateString('ar-IQ'))+'</span><span>عدد الصرفيات: '+rows.length+'</span></div><div class="summary"><b>إجمالي الصرف حسب العملة:</b><br>'+totalHtml+'</div><table><thead><tr><th>#</th><th>التاريخ</th><th>نوع الصرف</th><th>البيان</th><th>التفاصيل / الملاحظات</th><th>الطرف</th><th>المبلغ</th><th>المصدر</th></tr></thead><tbody>'+bodyRows+'</tbody></table><div class="foot">كشف مستخرج من الصرفيات المسجلة في منصة قوافل الحرمين — الرحلة المحددة فقط.</div><button class="no-print" onclick="window.print()" style="margin-top:16px;padding:9px 18px">طباعة</button><script>window.onload=function(){setTimeout(function(){window.print()},250)}<\\/script></body></html>');
+ w.document.close();w.focus();
+}
+function renderSharedExpenses(){
+ const rows=TX.filter(x=>x.direction==='out'&&(txProgramAllocations(x).length>1||x._accounting_partial)).sort((a,b)=>new Date(b.transaction_date)-new Date(a.transaction_date));
+ const total=rows.reduce((n,x)=>n+Number(x.amount||0),0);
+ $('sharedExpensesSummary').innerHTML=rows.length
+  ? '🔗 يوجد <b>'+rows.length+'</b> مصروف مشترك مسجل. <span class="muted">إجمالي الحصص الظاهرة ضمن نطاق العرض: <b>'+fmt(total)+'</b> (كل حصة رحلة محسوبة مرة واحدة).</span>'
+  : 'لا توجد مصروفات مشتركة مسجلة حاليًا.';
+ $('sharedExpenseRows').innerHTML=rows.map(x=>{
+  const parts=txProgramAllocations(x).map(a=>'<div style="margin:3px 0"><b>'+esc(programName(a.program_id))+'</b> — '+fmt(a.allocated_amount)+' '+esc(x.currency||'IQD')+'</div>').join('');
+  return '<tr><td>'+fmtDate(x.transaction_date)+'</td><td>'+esc(x.description||catLabel[x.category]||'مصروف')+'</td><td><b>'+fmt(x.amount)+'</b></td><td>'+esc(x.currency||'IQD')+'</td><td>'+parts+'</td><td>'+esc(x.party_name||'—')+'</td><td>'+(x._accounting_partial||LEGACY_ACCOUNTING_VIEW?'<span class="muted">عرض فقط</span>':'<button type="button" class="btn" onclick="editManualExpense(\''+x.id+'\')">✏️ تعديل الرحلات</button>')+'</td></tr>';
+ }).join('')||'<tr><td colspan="6" style="text-align:center;padding:20px">لا توجد مصروفات مشتركة مسجلة حاليًا.</td></tr>';
+}
+function renderExpenses(O=officialTx()){fillExpenseProgramFilter();renderExpenseTable();}
+function actualExpenseIqd(O=officialTx()){const manual=O.filter(x=>x.direction==='out').reduce((s,x)=>s+financeAmountIqd(x),0);const wallet=WALLET_TX.filter(x=>x.transaction_type==='withdrawal').reduce((s,x)=>s+walletWithdrawalIqd(x),0);return manual+wallet}
+function dashboardTripAccounting(){
+ const trip=PROGS.find(p=>String(p.departure_date||'').slice(0,10)==='2026-12-01');
+ if(!trip)return {trip:null,transactions:[],wallet:[]};
+ const transactions=TX.flatMap(x=>{
+  const allocations=txProgramAllocations(x);
+  const allocation=allocations.find(a=>a.program_id===trip.id);
+  if(allocation){
+   const amount=Number(allocation.allocated_amount??x.amount??0);
+   return [{...x,amount,amount_iqd:allocation.allocated_amount_iqd??(x.currency==='IQD'?amount:x.amount_iqd),program_id:trip.id,_accounting_allocations:[allocation]}];
+  }
+  if(x.program_id===trip.id)return [x];
+  return [];
+ });
+ const wallet=WALLET_TX.filter(x=>x.program_id===trip.id);
+ return {trip,transactions,wallet};
+}
+function renderAll(){
+ const O=officialTx(),insRows=O.filter(x=>x.direction==='in'),outRows=O.filter(x=>x.direction==='out'),allExpenseRows=expenseRows(O);
+ const due=BOOK.reduce((s,b)=>s+Math.max(0,Number(b.total_amount||0)-bookingPaid(b.id)),0);
+ const tripAccounting=dashboardTripAccounting(),tripIn=tripAccounting.transactions.filter(x=>x.direction==='in'),tripOut=tripAccounting.transactions.filter(x=>x.direction==='out');
+ $('inTotal').innerHTML=moneyByCurrency(tripIn);
+ const tripWalletOut=tripAccounting.wallet.filter(x=>x.transaction_type==='withdrawal').map(x=>({...x,direction:'out'}));
+ $('outTotal').innerHTML=moneyByCurrency([...tripOut,...tripWalletOut]);
+ $('netTotal').innerHTML=netByCurrency(tripIn,tripOut);
+ const tripLabel=tripAccounting.trip?esc(tripAccounting.trip.title)+' — 1/12/2026':'رحلة 1/12/2026 غير موجودة';
+ $('dashboardText').innerHTML='<b>ملخص الحركة النقدية: '+tripLabel+'</b><br><span class="muted">الوارد الفعلي والصرف الفعلي وصافي حركة النقد في البطاقات أعلاه تخص رحلة 1/12/2026 فقط، ولا تشمل بقية الرحلات.</span>';
+ $('dueTotal').innerHTML=moneyByCurrency(BOOK.map(b=>({amount:Math.max(0,Number(b.total_amount||0)-bookingPaid(b.id)),currency:bookingCurrency(b.id)})));
+ $('txCount').textContent=TX.length+WALLET_TX.length;
+ renderRecent(O);renderIncome();renderBookings();renderLedger(O);renderExpenses(O);renderSharedExpenses();renderTripFocus()
+}
+function renderIncome(){
+ const rows=officialTx().filter(x=>x.direction==='in').sort((a,b)=>new Date(b.transaction_date)-new Date(a.transaction_date));
+ $('inRows').innerHTML=rows.map(x=>'<tr><td>'+fmtDate(x.transaction_date)+'</td><td>'+esc(catLabel[x.category]||x.category||'وارد')+'</td><td>'+esc(x.description||'—')+'</td><td>'+esc(x.party_name||'—')+'</td><td class="in"><b>'+fmt(x.amount)+' '+esc(x.currency||'IQD')+'</b></td><td>'+esc(x._programNames||programNamesForTx(x)||programName(x.program_id))+'</td></tr>').join('')||'<tr><td colspan="6">لا توجد حركات وارد مسجلة</td></tr>';
+}
+function renderRecent(O=officialTx()){
+ const finance=O.map(x=>({...x,_movement:x.direction==='in'?'وارد':'صرف',_sourceOrder:new Date(x.transaction_date).getTime()}));
+ const wallet=WALLET_TX.map(x=>({...x,_movement:x.transaction_type==='deposit'?'إيداع خزينة المورد':'صرف من خزينة المورد',_sourceOrder:new Date(x.transaction_date).getTime()}));
+ const arr=[...finance,...wallet].sort((a,b)=>b._sourceOrder-a._sourceOrder).slice(0,15);
+ $('recentRows').innerHTML=arr.map(x=>'<tr><td>'+fmtDate(x.transaction_date)+'</td><td>'+esc(x._movement)+'</td><td>'+esc(x.description||catLabel[x.category]||'حركة خزينة المورد')+'</td><td>'+fmt(x.amount)+' '+x.currency+'</td><td>'+esc(programName(x.program_id))+'</td></tr>').join('')||'<tr><td colspan="5">لا توجد حركات</td></tr>';
+}
+function bookingCurrency(id){const b=BOOK.find(x=>x.id===id)||ALL_BOOK.find(x=>x.id===id);return (PROGS.find(p=>p.id===b?.program_id)?.currency||'IQD').toUpperCase()}
+function bookingPaid(id){const cur=bookingCurrency(id);return PAY.filter(p=>p.booking_id===id&&(p.currency||'IQD').toUpperCase()===cur).reduce((s,p)=>s+Number(p.amount||0),0)}
+function printPilgrimPaymentReport(){
+ const pf=$('pilgrimProgramFilter').value;
+ if(!pf){alert('اختر الرحلة أولًا لطباعة كشف سداد المعتمرين');return;}
+ const q=($('pilgrimSearch').value||'').trim().toLowerCase(),df=$('dueFilter').value;
+ let arr=BOOK.filter(b=>b.program_id===pf&&(!q||(b.full_name||'').toLowerCase().includes(q)||(b.booking_number||'').toLowerCase().includes(q)));
+ arr=arr.filter(b=>{const rem=Math.max(0,Number(b.total_amount||0)-bookingPaid(b.id));return !df||(df==='due'&&rem>0)||(df==='paid'&&rem===0)});
+ if(!arr.length){alert('لا توجد نتائج مطابقة');return;}
+ const rows=arr.map((b,i)=>{const total=Number(b.total_amount||0),paid=bookingPaid(b.id),rem=Math.max(0,total-paid);return '<tr><td>'+(i+1)+'</td><td>'+esc(b.full_name||'—')+'</td><td>'+esc(programName(b.program_id))+'</td><td>'+fmt(total)+'</td><td>'+fmt(paid)+'</td><td>'+fmt(rem)+'</td></tr>'}).join('');
+ const total=arr.reduce((s,b)=>s+Number(b.total_amount||0),0),paid=arr.reduce((s,b)=>s+bookingPaid(b.id),0);
+ const w=window.open('','_blank');if(!w){alert('اسمح بالنوافذ المنبثقة للطباعة');return;}
+ w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كشف سداد المعتمرين</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:Tahoma,Arial;color:#253746;margin:0}h1{text-align:center;font-size:22px}p{text-align:center}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #9aa9b3;padding:8px;text-align:right}th{background:#edf3f7}tfoot{font-weight:bold;background:#edf3f7}.foot{margin-top:25px;display:flex;justify-content:space-between}</style></head><body><h1>قوافل الحرمين — كشف سداد المعتمرين</h1><p><b>الرحلة: '+esc(programName(pf))+'</b> | تاريخ الطباعة: '+esc(new Date().toLocaleDateString('ar-IQ'))+'</p><table><thead><tr><th>ت</th><th>اسم المعتمر</th><th>الرحلة</th><th>قيمة الحجز</th><th>المقبوض فعليًا</th><th>المتبقي</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td colspan="3">الإجمالي ('+arr.length+' معتمر)</td><td>'+fmt(total)+'</td><td>'+fmt(paid)+'</td><td>'+fmt(Math.max(0,total-paid))+'</td></tr></tfoot></table><div class="foot"><span>إعداد: ____________</span><span>التوقيع: ____________</span></div></body></html>');
+ w.document.close();w.focus();setTimeout(()=>w.print(),350);
+}
+function printFilteredBookings(){
+ const q=String($('pilgrimSearch')?.value||'').trim().toLowerCase(),
+ pf=$('pilgrimProgramFilter')?.value||'',
+ df=$('dueFilter')?.value||'',
+ minRaw=$('bookingPriceMin')?.value??'',
+ maxRaw=$('bookingPriceMax')?.value??'',
+ minPrice=minRaw===''?null:Number(minRaw),
+ maxPrice=maxRaw===''?null:Number(maxRaw);
+ if(minPrice!==null&&maxPrice!==null&&minPrice>maxPrice){alert('قيمة الحد الأدنى أكبر من الحد الأعلى.');return;}
+ let arr=BOOK.filter(b=>{
+  const price=Number(b.total_amount||0);
+  const matchText=!q||(b.full_name||'').toLowerCase().includes(q)||(b.booking_number||'').toLowerCase().includes(q);
+  const matchProgram=!pf||b.program_id===pf;
+  const matchPrice=(minPrice===null||price>=minPrice)&&(maxPrice===null||price<=maxPrice);
+  const rem=Math.max(0,price-bookingPaid(b.id));
+  const matchDue=!df||(df==='due'&&rem>0)||(df==='paid'&&rem===0);
+  return matchText&&matchProgram&&matchPrice&&matchDue;
+ });
+ if(!arr.length){alert('لا توجد نتائج مطابقة للطباعة.');return;}
+ const currencyOf=b=>(PROGS.find(p=>p.id===b.program_id)?.currency||'IQD').toUpperCase();
+ const currencyLabel=c=>c==='USD'?'دولار أمريكي (USD)':c==='IQD'?'دينار عراقي (IQD)':c==='SAR'?'ريال سعودي (SAR)':c;
+ const groups={};
+ arr.forEach(b=>{
+  const cur=currencyOf(b);
+  if(!groups[cur])groups[cur]={count:0,total:0,paid:0,remaining:0};
+  const g=groups[cur],amount=Number(b.total_amount||0),paid=bookingPaid(b.id);
+  g.count++;g.total+=amount;g.paid+=paid;g.remaining+=Math.max(0,amount-paid);
+ });
+ const rows=arr.map((b,i)=>{
+  const cur=currencyOf(b),amount=Number(b.total_amount||0),p=bookingPaid(b.id),rem=Math.max(0,amount-p);
+  return '<tr><td>'+(i+1)+'</td><td><b>'+esc(b.full_name||'—')+'</b></td><td>'+esc(b.booking_number||'—')+'</td><td>'+esc(programName(b.program_id))+'</td><td>'+fmt(amount)+' '+esc(cur)+'</td><td>'+fmt(p)+' '+esc(cur)+'</td><td>'+fmt(rem)+' '+esc(cur)+'</td></tr>';
+ }).join('');
+ const totals=Object.entries(groups).map(([cur,g])=>'<tr><td colspan="2">'+esc(currencyLabel(cur))+' — '+g.count+' حجز</td><td>'+fmt(g.total)+' '+esc(cur)+'</td><td>'+fmt(g.paid)+' '+esc(cur)+'</td><td>'+fmt(g.remaining)+' '+esc(cur)+'</td></tr>').join('');
+ const criteria=[];
+ if(q)criteria.push('البحث: '+esc(q));
+ if(pf)criteria.push('الرحلة: '+esc(programName(pf)));
+ if(df)criteria.push('الحالة: '+(df==='due'?'عليه مبلغ':'مسدد'));
+ if(minPrice!==null||maxPrice!==null)criteria.push('قيمة الحجز: '+(minPrice===null?'بدون حد أدنى':fmt(minPrice))+' إلى '+(maxPrice===null?'بدون حد أعلى':fmt(maxPrice))+' (بحسب عملة كل رحلة)');
+ const w=window.open('','_blank');
+ if(!w){alert('اسمح بالنوافذ المنبثقة للطباعة.');return;}
+ w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>نتائج سداد المعتمرين المفلترة</title><style>@page{size:A4 portrait;margin:9mm}*{box-sizing:border-box}html,body{width:100%;font-family:Tahoma,Arial,sans-serif;color:#253746;margin:0}h1{text-align:center;font-size:17px;margin:0 0 5px}.sub{text-align:center;font-size:10px;margin:4px 0 9px}.criteria{border:1px solid #cbd7df;background:#f5f8fa;padding:6px 8px;margin:7px 0;font-size:9px;line-height:1.6;overflow-wrap:anywhere}table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:8.5px}th,td{border:1px solid #9aa9b3;padding:5px 3px;text-align:right;vertical-align:middle;overflow-wrap:anywhere;line-height:1.45}th{background:#edf3f7;font-size:8px}th:nth-child(1),td:nth-child(1){width:5%;text-align:center}th:nth-child(2),td:nth-child(2){width:22%}th:nth-child(3),td:nth-child(3){width:12%;text-align:center}th:nth-child(4),td:nth-child(4){width:17%}th:nth-child(5),td:nth-child(5),th:nth-child(6),td:nth-child(6),th:nth-child(7),td:nth-child(7){width:14.66%;text-align:center;font-variant-numeric:tabular-nums}.totals{margin-top:12px}.totals td{font-weight:bold;background:#f3f6f8}.foot{margin-top:18px;display:flex;justify-content:space-between;font-size:9px}@media print{tr{page-break-inside:avoid}}</style></head><body><h1>قوافل الحرمين — نتائج سداد المعتمرين المفلترة</h1><div class="sub">تاريخ الطباعة: '+esc(new Date().toLocaleDateString('ar-IQ'))+' | عدد المعتمرين: <b>'+arr.length+'</b></div><div class="criteria"><b>معايير التصفية:</b> '+(criteria.join(' | ')||'جميع الحجوزات دون تحديد فلاتر')+'</div><table><thead><tr><th>ت</th><th>اسم المعتمر</th><th>رقم الحجز</th><th>الرحلة</th><th>قيمة الحجز</th><th>المقبوض فعلياً</th><th>المتبقي</th></tr></thead><tbody>'+rows+'</tbody></table><table class="totals"><thead><tr><th colspan="2">ملخص العملة</th><th>إجمالي الحجوزات</th><th>المقبوض</th><th>المتبقي</th></tr></thead><tbody>'+totals+'</tbody></table><div class="foot"><span>إعداد: ____________</span><span>التوقيع: ____________</span></div><script>window.onload=function(){setTimeout(function(){window.print()},250)}<\\/script></body></html>');
+ w.document.close();w.focus();
+}
+function renderBookings(){const q=($('pilgrimSearch').value||'').trim().toLowerCase(),pf=$('pilgrimProgramFilter').value,df=$('dueFilter').value,minRaw=$('bookingPriceMin')?.value??'',maxRaw=$('bookingPriceMax')?.value??'',minPrice=minRaw===''?null:Number(minRaw),maxPrice=maxRaw===''?null:Number(maxRaw);let arr=BOOK.filter(b=>{const price=Number(b.total_amount||0);return (!q||(b.full_name||'').toLowerCase().includes(q)||(b.booking_number||'').toLowerCase().includes(q))&&(!pf||b.program_id===pf)&&(minPrice===null||price>=minPrice)&&(maxPrice===null||price<=maxPrice)});arr=arr.filter(b=>{const rem=Math.max(0,Number(b.total_amount||0)-bookingPaid(b.id));return !df||(df==='due'&&rem>0)||(df==='paid'&&rem===0)});const countBox=$('bookingResultCount');if(countBox)countBox.textContent='عدد المعتمرين المشمولين بالنتيجة: '+arr.length+' معتمر';$('bookingRows').innerHTML=arr.map(b=>{const paid=bookingPaid(b.id),rem=Math.max(0,Number(b.total_amount||0)-paid),cur=bookingCurrency(b.id),mismatch=PAY.filter(p=>p.booking_id===b.id&&(p.currency||'IQD').toUpperCase()!==cur),mismatchNote=mismatch.length?'<br><small style="color:#a36b12">⚠️ '+moneyByCurrency(mismatch)+' بعملة مختلفة، لا تخصم من رصيد '+esc(cur)+'</small>':'';return '<tr><td><b>'+esc(b.full_name||'—')+'</b><br><span class="pill">'+esc(b.booking_number||'')+'</span></td><td>'+esc(programName(b.program_id))+'</td><td>'+fmt(b.total_amount)+' '+esc(cur)+'</td><td class="in">'+fmt(paid)+' '+esc(cur)+mismatchNote+'</td><td class="'+(rem?'out':'in')+'">'+fmt(rem)+' '+esc(cur)+'</td><td>'+(LEGACY_ACCOUNTING_VIEW?'<span class="muted">أرشيف</span>':'<button class="btn primary" onclick="payBooking(\''+b.id+'\')">قبض دفعة</button>')+'</td></tr>'}).join('')||'<tr><td colspan="6">لا توجد نتائج</td></tr>'}
+async function payBooking(id){if(LEGACY_ACCOUNTING_VIEW)return alert('الأرشيف المحاسبي للعرض فقط ولا تُسجل فيه دفعات جديدة.');const b=BOOK.find(x=>x.id===id);if(!b)return;const cur=bookingCurrency(id),rem=Math.max(0,Number(b.total_amount||0)-bookingPaid(id));const amount=prompt('المتبقي: '+fmt(rem)+' '+cur+'\\nأدخل المبلغ المقبوض فعليًا ('+cur+'):');if(amount===null)return;const n=Number(amount);if(!n||n<=0||n>rem){alert('المبلغ غير صحيح.');return}const r=await db.from('payments').insert({booking_id:id,amount:n,currency:cur,payment_method:'cash',payment_date:new Date().toISOString()});if(r.error){alert(r.error.message);return}await loadAll();alert('تم تسجيل القبض وإضافته لصندوق الوارد.')}
+async function addManual(direction){
+ if(LEGACY_ACCOUNTING_VIEW)return alert('الأرشيف المحاسبي للعرض فقط ولا تُسجل فيه حركات جديدة.');
+ const pre=direction==='in'?'in':'out',amount=Number($(pre+'Amount').value),entryDate=$(pre+'Date').value||dateToday();
+ if(entryDate<ACCOUNTING_START_DATE){alert('تاريخ الحركة يجب أن يكون 1/12/2026 أو بعده ضمن النظام المحاسبي الجديد.');return}
+ if(!amount||amount<=0){alert('أدخل مبلغًا صحيحًا');return}
+ const supplierId=direction==='out'&&$('outCat').value==='supplier_payment'?($('outSupplier').value||null):null;
+ if(direction==='out'&&$('outCat').value==='supplier_payment'){
+  if(!supplierId){alert('اختر المورد أولاً');return}
+  const cur=$('outWalletCurrency').value;
+  if(!cur){alert('اختر رصيد المورد الذي تريد استخدامه');return}
+  const entries=supplierBalances(supplierId),available=Number((entries.find(([c])=>c===cur)||['',0])[1]||0);
+  if(amount>available+0.000001){alert('المبلغ أكبر من الرصيد المتاح عند المورد. الرصيد المتاح: '+fmt(available)+' '+cur);return}
+  let rate=cur==='IQD'?1:0;
+  if(cur!=='IQD'){
+    const same=WALLET_TX.filter(x=>x.supplier_id===supplierId&&x.currency===cur&&Number(x.amount)>0);
+    let remainingAmount=0,remainingIqd=0;
+    same.forEach(x=>{
+      const a=Number(x.amount||0),iq=Number(x.amount_iqd||0);
+      if(x.transaction_type==='deposit'){remainingAmount+=a;remainingIqd+=iq}
+      else{remainingAmount-=a;remainingIqd-=iq}
+    });
+    if(remainingAmount>0&&remainingIqd>0)rate=Number((remainingIqd/remainingAmount).toFixed(6));
+  }
+  if(!rate){alert('لا يوجد سعر صرف مسجل لهذا الرصيد عند المورد.');return}
+  const amountIqd=Number((amount*rate).toFixed(2));
+  const userId=qawafelUserId();
+  const r=await db.from('supplier_wallet_transactions').insert({
+    supplier_id:supplierId,transaction_type:'withdrawal',currency:cur,amount,
+    exchange_rate_to_iqd:rate,amount_iqd:amountIqd,
+    transaction_date:$(pre+'Date').value||dateToday(),
+    program_id:$(pre+'Program').value||null,
+    description:$(pre+'Notes').value.trim()||'استخدام من رصيد المورد',
+    created_by:userId||null
+  });
+  if(r.error){alert(r.error.message);return}
+  $(pre+'Msg').innerHTML='<div class="msg">✅ تم تسجيل الدفعة واستخدام '+fmt(amount)+' '+cur+' من رصيد المورد، دون تسجيل خروج نقدي جديد.</div>';
+  alert('✅ تم تسجيل الدفعة بنجاح\\n\\nتم استخدام '+fmt(amount)+' '+cur+' من رصيد المورد.');
+  ['Amount','Party','Notes'].forEach(x=>$(pre+x).value='');toggleOutSupplier();await loadAll();return;
+ }
+ let sharedRows=null;
+ if(direction==='out'&&$('outCat').value==='trip_expense'&&$('outSharedToggle')?.checked){
+  const sr=getSharedAllocations();if(sr.error){alert(sr.error);return}sharedRows=sr.rows;
+ }
+ const data={direction,category:$(pre+'Cat').value,description:catLabel[$(pre+'Cat').value],amount,currency:$(pre+'Currency').value,payment_method:$(pre+'Method').value,transaction_date:new Date($(pre+'Date').value+'T12:00:00').toISOString(),program_id:sharedRows?null:($(pre+'Program').value||null),party_name:$(pre+'Party').value.trim()||null,notes:$(pre+'Notes').value.trim()||null,source_type:'manual',source_id:crypto.randomUUID()};
+ const r=await db.from('finance_transactions').insert(data).select('id').single();
+ if(r.error){alert(r.error.message);return}
+ if(sharedRows){
+  const ins=await db.from('finance_transaction_programs').insert(sharedRows.map(a=>({finance_transaction_id:r.data.id,program_id:a.program_id,allocated_amount:a.allocated_amount,allocated_amount_iqd:data.currency==='IQD'?a.allocated_amount:null})));
+  if(ins.error){await db.from('finance_transactions').delete().eq('id',r.data.id);alert('تعذر حفظ توزيع الرحلات: '+ins.error.message);return}
+ }
+ $(pre+'Msg').innerHTML='<div class="msg">'+(sharedRows?'✅ تم تسجيل المصروف مرة واحدة وتوزيعه على '+sharedRows.length+' رحلات.':'تم تسجيل الحركة بنجاح.')+'</div>';
+ ['Amount','Party','Notes'].forEach(x=>$(pre+x).value='');
+ if($('outSharedToggle'))$('outSharedToggle').checked=false;
+ if($('outSharedPrograms'))$('outSharedPrograms').querySelectorAll('input[type="checkbox"]').forEach(o=>o.checked=false);
+ syncTripExpenseMode();await loadAll();
+}
+function renderLedger(O=officialTx()){const q=($('ledgerSearch').value||'').toLowerCase();const finance=O.map(x=>({...x,_label:catLabel[x.category]||x.category,_party:x.party_name||'—'}));const wallet=WALLET_TX.map(x=>({transaction_date:x.transaction_date,direction:x.transaction_type==='deposit'?'in':'out',_label:x.transaction_type==='deposit'?'إيداع خزينة مورد':'صرف من خزينة مورد',description:x.description||'حركة خزينة المورد',_party:(SUPPLIERS.find(s=>s.id===x.supplier_id)?.name)||'—',amount:x.amount,currency:x.currency,program_id:x.program_id}));const arr=[...finance,...wallet].filter(x=>((x.description||'')+' '+(x._party||'')+' '+(x._label||'')).toLowerCase().includes(q)).sort((a,b)=>new Date(b.transaction_date)-new Date(a.transaction_date));$('ledgerRows').innerHTML=arr.map(x=>'<tr><td>'+fmtDate(x.transaction_date)+'</td><td class="'+x.direction+'">'+(x.direction==='in'?'🟢 وارد':'🔴 صرف')+'</td><td>'+esc(x._label)+'</td><td>'+esc(x.description||'')+'</td><td>'+esc(x._party||'—')+'</td><td class="'+x.direction+'">'+fmt(x.amount)+' '+x.currency+'</td><td>'+esc(programName(x.program_id))+'</td><td>'+esc(programName(x.program_id))+'</td>').join('')||'<tr><td colspan="8">لا توجد حركات</td></tr>'}
+function reportDate(v){return v?String(v).slice(0,10):''}
+function walletWithdrawalIqd(x){
+ const amount=Number(x.amount||0);
+ if((x.currency||'')==='IQD')return amount;
+ if(x.source_currency==='USD'&&Number(x.source_amount)>0&&Number(x.fx_rate)>0&&Number(x.exchange_rate_to_iqd)>0)return (amount/Number(x.fx_rate))*Number(x.exchange_rate_to_iqd);
+ if(x.source_currency==='IQD'&&Number(x.source_amount)>0&&Number(x.amount)>0)return amount*(Number(x.source_amount)/Number(x.amount));
+ if(x.currency==='USD'&&Number(x.exchange_rate_to_iqd)>0)return amount*Number(x.exchange_rate_to_iqd);
+ return Number(x.amount_iqd||0);
+}
+function financeAmountIqd(x){
+ const cur=x.currency||'IQD',amount=Number(x.amount||0);
+ if(cur==='IQD')return amount;
+ return Number(x.amount_iqd||0);
+}
+function renderFinancialReport(){
+ const from=$('reportFrom').value||dateToday().slice(0,8)+'01',to=$('reportTo').value||dateToday();
+ if(from>to)return alert('تاريخ البداية يجب أن يكون قبل تاريخ النهاية.');
+ const O=officialTx().filter(x=>{const d=reportDate(x.transaction_date);return d>=from&&d<=to});
+ const income=O.filter(x=>x.direction==='in').reduce((s,x)=>s+financeAmountIqd(x),0);
+ const generalCash=officialTx().filter(x=>{const d=reportDate(x.transaction_date);return x.direction==='out'&&d>=from&&d<=to}).reduce((s,x)=>s+financeAmountIqd(x),0);
+ const generalSupplier=WALLET_TX.filter(x=>x.transaction_type==='withdrawal').filter(x=>{const d=reportDate(x.transaction_date);return d>=from&&d<=to}).reduce((s,x)=>s+walletWithdrawalIqd(x),0);
+ const generalExpense=generalCash+generalSupplier;
+ const result=income-generalExpense;
+ const resultLabel=result>=0?'ربح الفترة':'خسارة الفترة';
+ const resultText=result>=0?'ربح':'خسارة';
+ const bookings=BOOK.filter(b=>{const p=PROGS.find(p=>p.id===b.program_id);const d=reportDate(p?.departure_date);return d&&d>=from&&d<=to});
+ const programs=new Set();O.forEach(x=>{if(x.program_id)programs.add(x.program_id)});
+ const html='<div class="grid3">'+
+ '<div class="msg"><b>إجمالي الإيرادات</b><br><strong>'+fmt(income)+' د.ع</strong></div>'+
+ '<div class="msg"><b>الصرف العام</b><br><strong>'+fmt(generalExpense)+' د.ع</strong><br><span class="muted">يشمل الصرف النقدي + الصرف من خزائن الموردين</span></div>'+
+ '<div class="msg"><b style="color:'+(result<0?'#a33':'inherit')+'">'+resultLabel+'</b><br><strong style="color:'+(result<0?'#a33':'inherit')+'">'+fmt(Math.abs(result))+' د.ع</strong></div>'+
+ '</div>'+
+ '<div class="panel" style="margin-top:12px"><h3 style="margin-top:0">📊 نتيجة الفترة</h3><div class="msg"><b>من '+esc(from)+' إلى '+esc(to)+'</b><br><span style="font-size:20px;font-weight:bold;color:'+(result<0?'#a33':'inherit')+'">'+resultText+': '+fmt(Math.abs(result))+' د.ع '+(result<0?'🥺 (هجم بيتك أبو مريم)':'')+'</span></div>'+
+ '<div class="table"><table><thead><tr><th>البند</th><th>المبلغ</th></tr></thead><tbody>'+
+ '<tr><td>الإيرادات</td><td>'+fmt(income)+' د.ع</td></tr>'+
+ '<tr><td>الصرف العام</td><td>'+fmt(generalExpense)+' د.ع</td></tr>'+
+ '<tr><td>الصرف النقدي</td><td>'+fmt(generalCash)+' د.ع</td></tr>'+
+ '<tr><td>الصرف من خزائن الموردين</td><td>'+fmt(generalSupplier)+' د.ع</td></tr>'+
+ '<tr><td><b>النتيجة النهائية</b></td><td><b style="color:'+(result<0?'#a33':'inherit')+'">'+resultText+' '+fmt(Math.abs(result))+' د.ع</b></td></tr>'+
+ '<tr><td>عدد الرحلات المرتبطة بالحركات</td><td>'+programs.size+'</td></tr>'+
+ '<tr><td>عدد الحجوزات في رحلات الفترة</td><td>'+bookings.length+'</td></tr>'+
+ '</tbody></table></div></div>'+
+ '<div class="msg"><b>طريقة الحساب:</b> جميع النتائج معروضة بالدينار العراقي فقط. إيداعات خزائن الموردين لا تُحسب إيرادًا. سحوبات خزائن الموردين تدخل ضمن الصرف العام بعد تحويلها للدينار وفق تفاصيل التحويل المسجلة.</div>';
+ $('reportBody').innerHTML=html;
+}
+function printFinancialReport(){
+ renderFinancialReport();
+ const body=$('reportBody').innerHTML;
+ const w=window.open('','_blank');
+ if(!w)return alert('يرجى السماح بالنوافذ المنبثقة للطباعة');
+ const printHtml='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>التقرير المالي - قوافل الحرمين</title><style>body{font-family:Tahoma,Arial;padding:25px;color:#253746}.head{text-align:center;border-bottom:2px solid #253746;padding-bottom:15px;margin-bottom:15px}table{width:100%;border-collapse:collapse}th,td{padding:9px;border:1px solid #dfe7ec;text-align:right;font-size:11px}th{background:#f1f6f9}.msg{padding:12px;border:1px solid #dfe7ec;border-radius:8px;margin:10px 0;font-size:12px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.panel{border:1px solid #dfe7ec;border-radius:10px;padding:12px;margin-top:10px}@media print{body{padding:10px}}</style></head><body><div class="head"><h2>شركة قوافل الحرمين للحج والعمرة</h2><h3>التقرير المالي</h3></div>'+body+'<p style="margin-top:30px;text-align:center;font-size:10px">تقرير مستخرج من النظام المالي</p></body></html>';
+ w.document.open();w.document.write(printHtml);w.document.close();w.focus();setTimeout(()=>w.print(),300);
+}
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeExpenseDetails();});
+document.addEventListener('click',function(e){
+ const b=e.target.closest('[data-exp-action]');if(!b)return;
+ e.preventDefault();e.stopPropagation();
+ const id=b.dataset.expId,a=b.dataset.expAction;
+ if(a==='details')showExpenseDetails(id);else if(a==='edit')editManualExpense(id);else if(a==='wallet-edit')editWalletExpense(id);else if(a==='wallet-delete')deleteWalletExpense(id);
+});
+function openCustomerInvoiceForm(invoice=null){
+ const f=$('customerInvoiceForm');if(!f)return;
+ f.classList.remove('hidden');
+ editingCustomerInvoiceId=invoice?.id||null;
+ $('invoiceBuyerName').value=invoice?.buyer_name||'';$('invoiceBuyerType').value='customer';$('invoiceAmount').value='';
+ $('invoiceCurrency').value=invoice?.currency||'IQD';$('invoiceIssuedAt').value=invoice?.issued_at?String(invoice.issued_at).slice(0,10):dateToday();$('invoicePaymentStatus').value=invoice?.status==='paid'?'paid':'unpaid';$('invoicePaymentMethod').value='cash';$('invoiceUsdIqdRate').value='';
+ $('invoiceServiceDescription').value=invoice?.service_description||'';$('invoiceNotes').value=invoice?.notes||'';$('invoiceSupplierCostMode').value='none';$('invoiceSupplierCostAmount').value='';$('invoiceSupplierCostCurrency').value='SAR';$('invoiceSupplierCostFxRate').value='';$('invoiceSupplierCostInvoiceEquivalent').value='';toggleCustomerInvoicePaymentFields();
+ const s=$('invoiceSupplier');if(s){s.innerHTML='<option value="">بدون مورد</option>'+SUPPLIERS.filter(x=>x.active).map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('');s.value=invoice?.supplier_id||'';}
+ syncCustomerInvoiceFx();syncInvoiceSupplierCostFields();
+ const title=f.querySelector('h2'),saveBtn=f.querySelector('button.btn.primary[onclick="saveNewCustomerInvoice()"]');
+ if(title)title.textContent=editingCustomerInvoiceId?'✏️ تعديل الفاتورة':'➕ إصدار فاتورة جديدة';
+ if(saveBtn)saveBtn.textContent=editingCustomerInvoiceId?'💾 حفظ تعديل الفاتورة':'💾 إصدار الفاتورة';
+ f.scrollIntoView({behavior:'smooth',block:'center'});
+}
+function closeCustomerInvoiceForm(){editingCustomerInvoiceId=null;$('customerInvoiceForm')?.classList.add('hidden');const f=$('customerInvoiceForm');const title=f?.querySelector('h2'),saveBtn=f?.querySelector('button.btn.primary[onclick="saveNewCustomerInvoice()"]');if(title)title.textContent='➕ إصدار فاتورة جديدة';if(saveBtn)saveBtn.textContent='💾 إصدار الفاتورة'}
+function syncInvoiceSupplierCostFields(){
+ const mode=$('invoiceSupplierCostMode')?.value||'none',hasSupplier=!!$('invoiceSupplier')?.value,show=mode==='wallet';
+ const amountWrap=$('invoiceSupplierCostAmountWrap'),curWrap=$('invoiceSupplierCostCurrencyWrap'),fxWrap=$('invoiceSupplierCostFxWrap'),help=$('invoiceSupplierCostFxHelp');
+ if(amountWrap)amountWrap.style.display=show?'block':'none';
+ if(curWrap)curWrap.style.display=show?'block':'none';
+ const invoiceCur=$('invoiceCurrency')?.value||'IQD',supplierCur=$('invoiceSupplierCostCurrency')?.value||'SAR';
+ const different=invoiceCur!==supplierCur;
+ if(fxWrap)fxWrap.style.display=show&&different?'block':'none';
+ if(help)help.style.display=show&&different?'block':'none';
+ if(show&&!hasSupplier){$('invoiceSupplierCostMode').value='none';if(amountWrap)amountWrap.style.display='none';if(curWrap)curWrap.style.display='none';if(fxWrap)fxWrap.style.display='none';if(help)help.style.display='none';return;}
+ const amount=Number($('invoiceSupplierCostAmount')?.value||0),rate=Number($('invoiceSupplierCostFxRate')?.value||0);
+ const eq=$('invoiceSupplierCostInvoiceEquivalent');
+ if(eq){let v=amount;if(different&&rate>0)v=invoiceCur==='IQD'&&supplierCur==='SAR'?amount*rate:invoiceCur==='SAR'&&supplierCur==='IQD'?amount/rate:amount*rate;eq.value=v>0?Math.round(v).toLocaleString('en-US')+' '+invoiceCur:'';}
+}
+async function createSupplierWalletWithdrawalForInvoice(invoice,supplierId){
+ const amount=Number($('invoiceSupplierCostAmount').value||0),currency=$('invoiceSupplierCostCurrency').value||'SAR',invoiceCurrency=invoice.currency||'IQD';
+ if(!supplierId)return {error:{message:'اختر المورد أولًا.'}};
+ if(!amount||amount<=0)return {error:{message:'أدخل مبلغ تكلفة المورد بعملة رصيده.'}};
+ let amountIqd=0,rateIqd=0;
+ if(currency==='IQD'){amountIqd=amount;rateIqd=1}
+ else if(currency==='SAR'){amountIqd=amount*410;rateIqd=410}
+ else {rateIqd=Number($('invoiceSupplierCostFxRate').value||0);if(invoiceCurrency!=='USD'&&currency==='USD'&&!rateIqd)return {error:{message:'أدخل سعر التحويل المطلوب.'}};amountIqd=amount*rateIqd}
+ const fx=invoiceCurrency===currency?1:Number($('invoiceSupplierCostFxRate').value||0);
+ if(invoiceCurrency!==currency&&!fx)return {error:{message:'أدخل سعر التحويل بين عملة الفاتورة وعملة المورد.'}};
+ const userId=qawafelUserId();
+ const tx={supplier_id:supplierId,transaction_type:'withdrawal',currency,amount,amount_iqd:Number(amountIqd.toFixed(2)),transaction_date:invoice.issued_at||dateToday(),program_id:null,description:'خصم من رصيد المورد مقابل فاتورة '+invoice.invoice_number+' — '+invoice.service_description,source_currency:invoiceCurrency===currency?null:invoiceCurrency,source_amount:invoice.amount,fx_rate:invoiceCurrency===currency?null:fx,exchange_rate_to_iqd:rateIqd,created_by:userId||null};
+ const ins=await db.from('supplier_wallet_transactions').insert(tx).select('id').single();
+ if(ins.error)return ins;
+ const link=await db.from('customer_invoices').update({supplier_wallet_tx_id:ins.data.id,source_type:'supplier_wallet_transaction',source_id:ins.data.id,supplier_id:supplierId}).eq('id',invoice.id);
+ if(link.error){await db.from('supplier_wallet_transactions').delete().eq('id',ins.data.id);return link}
+ return {data:ins.data};
+}
+function toggleCustomerInvoicePaymentFields(){
+ const paid=$('invoicePaymentStatus')?.value==='paid';
+ const wrap=$('invoicePaymentMethodWrap');if(wrap)wrap.style.display=paid?'block':'none';
+}
+function syncCustomerInvoiceFx(){
+ const cur=$('invoiceCurrency')?.value||'IQD',amount=Number($('invoiceAmount')?.value||0);
+ const wrap=$('invoiceUsdIqdRateWrap'),rateEl=$('invoiceUsdIqdRate'),out=$('invoiceAmountIqd');
+ if(wrap)wrap.style.display=cur==='USD'?'block':'none';
+ if(!out)return;
+ let iqd=cur==='IQD'?amount:cur==='SAR'?amount*410:amount*Number(rateEl?.value||0);
+ out.value=iqd>0?Math.round(iqd).toLocaleString('en-US')+' د.ع':'';
+ return iqd;
+}
+async function editCustomerInvoice(id){
+ if(LEGACY_ACCOUNTING_VIEW)return alert('الأرشيف المحاسبي للعرض فقط.');
+ const r=await db.from('customer_invoices').select('*,suppliers(name)').eq('id',id).maybeSingle();
+ if(r.error||!r.data)return alert(r.error?.message||'الفاتورة غير موجودة');
+ const x=r.data;
+ if(!customerInvoiceInCurrentScope(x))return alert('هذه الفاتورة لا تنتمي إلى نطاق العرض الحالي.');
+ if(x.status==='cancelled')return alert('لا يمكن تعديل فاتورة ملغاة.');
+ openCustomerInvoiceForm(x);
+ const cur=$('invoiceCurrency');
+ if(cur)cur.disabled=Number(x.paid_amount||0)>0;
+}
+async function saveNewCustomerInvoice(){
+ if(LEGACY_ACCOUNTING_VIEW)return alert('الأرشيف المحاسبي للعرض فقط.');
+ try{
+  const buyer=$('invoiceBuyerName').value.trim(),buyerType=$('invoiceBuyerType').value,amount=Number($('invoiceAmount').value||0),currency=$('invoiceCurrency').value;
+  const supplierId=$('invoiceSupplier').value||null,issuedAt=$('invoiceIssuedAt').value||dateToday(),desc=$('invoiceServiceDescription').value.trim(),notes=$('invoiceNotes').value.trim();
+  if(issuedAt<ACCOUNTING_START_DATE)return alert('تاريخ الفاتورة يجب أن يكون 1/12/2026 أو بعده ضمن النظام المحاسبي الجديد.');
+  const paymentStatus=$('invoicePaymentStatus').value,paymentMethod=$('invoicePaymentMethod').value;
+  if(!buyer)return alert('أدخل اسم العميل أو الشريك.');
+  if(!amount||amount<=0)return alert('أدخل مبلغ الفاتورة.');
+  if(!desc)return alert('أدخل وصف الخدمة.');
+  if(editingCustomerInvoiceId){
+   const old=await db.from('customer_invoices').select('*').eq('id',editingCustomerInvoiceId).maybeSingle();
+   if(old.error||!old.data)throw new Error(old.error?.message||'الفاتورة غير موجودة');
+   const paid=Number(old.data.paid_amount||0);
+   if(amount<paid)throw new Error('لا يمكن جعل إجمالي الفاتورة أقل من المبلغ المدفوع: '+fmt(paid)+' '+(old.data.currency||currency));
+   if(paid>0 && currency!==old.data.currency)throw new Error('لا يمكن تغيير عملة فاتورة عليها دفعات مسجلة.');
+   const rateEdit=currency==='USD'?Number($('invoiceUsdIqdRate').value||0):currency==='SAR'?410:1;
+   if(currency==='USD'&&!rateEdit)throw new Error('أدخل سعر الدولار مقابل الدينار.');
+   const amountIqdEdit=currency==='IQD'?amount:currency==='SAR'?amount*410:amount*rateEdit;
+   const up=await db.from('customer_invoices').update({buyer_name:buyer,buyer_type:buyerType,service_description:desc,amount,currency,amount_iqd:Number(amountIqdEdit.toFixed(2)),issued_at:issuedAt,notes:notes||null,updated_at:new Date().toISOString()}).eq('id',editingCustomerInvoiceId);
+   if(up.error)throw up.error;
+   const doneId=editingCustomerInvoiceId;
+   closeCustomerInvoiceForm();await loadAll();await loadCustomerInvoices();await showCustomerInvoice(doneId);
+   alert('✅ تم تعديل الفاتورة بنجاح.');
+   return;
+  }
+  const rate=currency==='USD'?Number($('invoiceUsdIqdRate').value||0):currency==='SAR'?410:1;
+  if(currency==='USD'&&!rate)return alert('أدخل سعر الدولار مقابل الدينار.');
+  const amountIqd=currency==='IQD'?amount:currency==='SAR'?amount*410:amount*rate;
+  const userId=qawafelUserId();
+  const invoicePayload={
+   buyer_name:buyer,buyer_type:buyerType,service_description:desc,supplier_id:supplierId,
+   supplier_wallet_tx_id:null,source_type:paymentStatus==='paid'?'customer_invoice':'manual_invoice',source_id:null,amount,currency,
+   amount_iqd:Number(amountIqd.toFixed(2)),paid_amount:0,paid_amount_iqd:0,status:'unpaid',issued_at:issuedAt,due_date:null,
+   paid_at:null,notes:notes||null,created_by:userId||null
+  };
+  const ins=await db.from('customer_invoices').insert(invoicePayload).select('id,invoice_number').single();
+  if(ins.error)return alert('تعذر إصدار الفاتورة: '+ins.error.message);
+  const invoice=ins.data;
+  let finId=null,payCreated=false;
+
+  if(paymentStatus==='paid'){
+   const fin=await db.from('finance_transactions').insert({
+    direction:'in',category:'other_income',description:'قبض فاتورة '+invoice.invoice_number+' — '+desc,
+    amount,currency,payment_method:paymentMethod,
+    transaction_date:new Date(issuedAt+'T12:00:00').toISOString(),program_id:null,party_name:buyer,
+    notes:notes||'قبض فاتورة عميل',source_type:'customer_invoice',source_id:invoice.id
+   }).select('id').single();
+   if(fin.error){
+    alert('تم إنشاء الفاتورة '+invoice.invoice_number+' لكن تعذر تسجيل القبض في المالية:\n'+fin.error.message+'\n\nتم إبقاء الفاتورة محفوظة كـ غير مقبوضة حتى لا تضيع.');
+    closeCustomerInvoiceForm();await loadCustomerInvoices();return;
+   }
+   finId=fin.data.id;
+   const pay=await db.from('customer_invoice_payments').insert({
+    invoice_id:invoice.id,amount,currency,amount_iqd:Number(amountIqd.toFixed(2)),
+    payment_method:paymentMethod,payment_date:new Date(issuedAt+'T12:00:00').toISOString(),
+    reference:invoice.invoice_number,notes:'قبض عند إصدار الفاتورة',created_by:userId||null
+   });
+   if(pay.error){
+    await db.from('finance_transactions').delete().eq('id',finId);
+    alert('تم إنشاء الفاتورة '+invoice.invoice_number+' لكن تعذر تسجيل حركة القبض:\n'+pay.error.message+'\n\nتم إبقاء الفاتورة محفوظة كـ غير مقبوضة.');
+    closeCustomerInvoiceForm();await loadCustomerInvoices();return;
+   }
+   payCreated=true;
+   const up=await db.from('customer_invoices').update({paid_amount:amount,paid_amount_iqd:Number(amountIqd.toFixed(2)),status:'paid',paid_at:new Date().toISOString()}).eq('id',invoice.id);
+   if(up.error){
+    await db.from('customer_invoice_payments').delete().eq('invoice_id',invoice.id).eq('reference',invoice.invoice_number);
+    await db.from('finance_transactions').delete().eq('id',finId);
+    alert('تم إنشاء الفاتورة '+invoice.invoice_number+' لكن تعذر تحديث حالتها إلى مقبوضة:\n'+up.error.message+'\n\nتم إبقاء الفاتورة محفوظة كـ غير مقبوضة.');
+    closeCustomerInvoiceForm();await loadCustomerInvoices();return;
+   }
+  }
+
+  if($('invoiceSupplierCostMode').value==='wallet'){
+   const wr=await createSupplierWalletWithdrawalForInvoice(invoice,supplierId);
+   if(wr.error){
+    if(payCreated)await db.from('customer_invoice_payments').delete().eq('invoice_id',invoice.id).eq('reference',invoice.invoice_number);
+    if(finId)await db.from('finance_transactions').delete().eq('id',finId);
+    await db.from('customer_invoices').update({paid_amount:0,paid_amount_iqd:0,status:'unpaid',paid_at:null,supplier_wallet_tx_id:null,source_type:'manual_invoice',source_id:null}).eq('id',invoice.id);
+    return alert('تم إنشاء الفاتورة '+invoice.invoice_number+' لكن تعذر خصم تكلفة المورد:\n'+wr.error.message+'\n\nتم إبقاء الفاتورة محفوظة كـ غير مقبوضة ولم يتم خصم المورد.');
+   }
+  }
+  closeCustomerInvoiceForm();await loadAll();await loadCustomerInvoices();
+  alert(paymentStatus==='paid'
+   ? ($('invoiceSupplierCostMode').value==='wallet'?'✅ تم إصدار الفاتورة وقبضها، وسُجل الوارد للشركة، وخصم تكلفة المورد مرة واحدة من رصيده.':'✅ تم إصدار الفاتورة وتسجيلها كمقبوضة، وتمت إضافتها كوارد للشركة.')
+   : ($('invoiceSupplierCostMode').value==='wallet'?'✅ تم إصدار الفاتورة وخصم تكلفة المورد مرة واحدة من رصيده.':'✅ تم إصدار الفاتورة بنجاح وهي غير مقبوضة.'));
+ }catch(e){
+  console.error('saveNewCustomerInvoice error',e);
+  alert('تعذر إصدار الفاتورة بسبب خطأ غير متوقع:\n'+(e?.message||e));
+ }
+}
+async function customerInvoiceInCurrentScope(x){
+ const linkedId=x?.supplier_wallet_tx_id||null;
+ if(linkedId)return WALLET_TX.some(w=>w.id===linkedId);
+ const issued=String(x?.issued_at||'').slice(0,10);
+ if(LEGACY_GENERAL_ARCHIVE)return issued<ACCOUNTING_START_DATE;
+ if(LEGACY_ACCOUNTING_VIEW)return false;
+ return issued>=ACCOUNTING_START_DATE;
+}
+async function loadCustomerInvoices(){
+ const box=$('customerInvoiceRows'),sum=$('receivableSummary'),msg=$('customerInvoiceMsg');
+ if(!box)return;
+ box.innerHTML='<tr><td colspan="10" style="text-align:center;padding:20px">جاري تحميل المستحقات...</td></tr>';
+ const r=await db.from('customer_invoices').select('*,suppliers(name)').order('issued_at',{ascending:false});
+ if(r.error){box.innerHTML='<tr><td colspan="10" class="out">تعذر تحميل الفواتير: '+esc(r.error.message)+'</td></tr>';return}
+ const rows=(r.data||[]).filter(customerInvoiceInCurrentScope);
+ const totalsByCur={};
+ rows.forEach(x=>{
+   if(x.status==='cancelled')return;
+   const cur=x.currency||'IQD',amount=Number(x.amount||0),paid=Number(x.paid_amount||0),rem=Math.max(0,amount-paid);
+   if(!totalsByCur[cur])totalsByCur[cur]={amount:0,paid:0,remaining:0};
+   totalsByCur[cur].amount+=amount;totalsByCur[cur].paid+=paid;totalsByCur[cur].remaining+=rem;
+ });
+ const currencyLabels={IQD:'د.ع',SAR:'ر.س',USD:'$'};
+ const currencyCards=Object.entries(totalsByCur).map(([cur,v])=>
+   '<div class="kpi" style="background:#fff;color:var(--text);border:1px solid var(--line)"><small>إجمالي المتبقي — '+(currencyLabels[cur]||cur)+'</small><b>'+fmt(v.remaining)+' '+(currencyLabels[cur]||cur)+'</b><span class="muted">المدفوع: '+fmt(v.paid)+' '+(currencyLabels[cur]||cur)+' — الإجمالي: '+fmt(v.amount)+' '+(currencyLabels[cur]||cur)+'</span></div>'
+ ).join('');
+ sum.innerHTML=currencyCards+
+ '<div class="kpi" style="background:#fff;color:var(--text);border:1px solid var(--line)"><small>فواتير مسددة</small><b>'+rows.filter(x=>x.status==='paid').length+'</b></div>'+
+ '<div class="kpi" style="background:#fff;color:var(--text);border:1px solid var(--line)"><small>عدد الفواتير</small><b>'+rows.length+'</b></div>';
+ box.innerHTML=rows.map(x=>{
+   const rem=Math.max(0,Number(x.amount||0)-Number(x.paid_amount||0)),cur=x.currency||'IQD';
+   const label=x.status==='paid'?'مدفوعة':x.status==='partial'?'مدفوعة جزئيًا':x.status==='cancelled'?'ملغاة':'غير مدفوعة';
+   return '<tr><td><b>'+esc(x.invoice_number)+'</b></td><td>'+esc(x.buyer_name||'—')+'<br><span class="pill">'+esc(x.buyer_type||'عميل')+'</span></td><td>'+esc(x.service_description||'—')+'</td><td>'+esc(x.suppliers?.name||'—')+'</td><td><b>'+fmt(x.amount)+' '+esc(cur)+'</b></td><td class="in">'+fmt(x.paid_amount||0)+' '+esc(cur)+'</td><td class="'+(rem?'out':'in')+'"><b>'+fmt(rem)+' '+esc(cur)+'</b></td><td><span class="invoice-status invoice-'+esc(x.status)+'">'+label+'</span></td><td>'+fmtDate(x.issued_at)+'</td><td><button class="btn" onclick="showCustomerInvoice(\''+x.id+'\')">📄 فتح</button> <button class="btn gold" onclick="editCustomerInvoice(\''+x.id+'\')">✏️ تعديل</button> '+(x.status!=='paid'&&x.status!=='cancelled'?'<button class="btn green" onclick="registerCustomerInvoicePayment(\''+x.id+'\')">💳 قبض</button>':'')+'</td></tr>';
+ }).join('')||'<tr><td colspan="10" style="text-align:center;padding:20px">لا توجد فواتير مستحقات.</td></tr>';
+}
+async function showCustomerInvoice(id){
+ const box=$('customerInvoiceDetail');if(!box)return;
+ const r=await db.from('customer_invoices').select('*,suppliers(name)').eq('id',id).maybeSingle();
+ if(r.error||!r.data)return alert(r.error?.message||'الفاتورة غير موجودة');
+ const x=r.data;if(!customerInvoiceInCurrentScope(x))return alert('هذه الفاتورة لا تنتمي إلى نطاق العرض الحالي.');const pr=await db.from('customer_invoice_payments').select('*').eq('invoice_id',id).order('payment_date',{ascending:false});
+ const pays=pr.data||[],rem=Math.max(0,Number(x.amount||0)-Number(x.paid_amount||0)),cur=x.currency||'IQD';
+ box.innerHTML='<div class="sectionTitle"><div><h2>🧾 فاتورة '+esc(x.invoice_number)+'</h2><span class="muted">'+esc(x.service_description||'')+'</span></div><div style="display:flex;gap:7px"><button class="btn primary" onclick="printCustomerInvoice(\''+x.id+'\')">🖨️ طباعة</button><button class="btn gold" onclick="editCustomerInvoice(\''+x.id+'\')">✏️ تعديل</button><button class="btn" onclick="$(\'customerInvoiceDetail\').classList.add(\'hidden\')">إغلاق</button></div></div>'+
+ '<div class="grid3" style="margin-top:12px"><div class="msg"><b>العميل</b><br>'+esc(x.buyer_name||'—')+'</div><div class="msg"><b>المورد</b><br>'+esc(x.suppliers?.name||'—')+'</div><div class="msg"><b>المرجع</b><br>'+esc(x.notes||'—')+'</div></div>'+
+ '<div class="grid3"><div class="msg"><b>الإجمالي</b><br><span class="invoice-total">'+fmt(x.amount)+' '+esc(cur)+'</span></div><div class="msg"><b>المدفوع</b><br><span class="in invoice-total">'+fmt(x.paid_amount||0)+' '+esc(cur)+'</span></div><div class="msg"><b>المتبقي</b><br><span class="'+(rem?'out':'in')+' invoice-total">'+fmt(rem)+' '+esc(cur)+'</span></div></div>'+
+ '<div class="msg"><b>الخدمة:</b> '+esc(x.service_description||'—')+'<br><b>المصدر:</b> '+esc(x.source_type||'—')+' '+esc(x.source_id||'')+'<br><b>تاريخ الإصدار:</b> '+fmtDate(x.issued_at)+'</div>'+
+ '<h3>💳 سجل الدفعات</h3><div class="table"><table><thead><tr><th>التاريخ</th><th>المبلغ</th><th>العملة</th><th>طريقة الدفع</th><th>المرجع</th></tr></thead><tbody>'+
+ (pays.map(p=>'<tr><td>'+fmtDate(p.payment_date)+'</td><td class="in"><b>'+fmt(p.amount)+'</b></td><td>'+esc(p.currency||cur)+'</td><td>'+esc(p.payment_method||'—')+'</td><td>'+esc(p.reference||'—')+'</td></tr>').join('')||'<tr><td colspan="5">لا توجد دفعات بعد.</td></tr>')+'</tbody></table></div>';
+ if(x.status!=='paid'&&x.status!=='cancelled')box.innerHTML+='<div style="margin-top:12px"><button class="btn green" onclick="registerCustomerInvoicePayment(\''+x.id+'\')">💳 تسجيل دفعة جديدة</button></div>';
+ box.classList.remove('hidden');box.scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function registerCustomerInvoicePayment(id){
+ if(LEGACY_ACCOUNTING_VIEW)return alert('الأرشيف المحاسبي للعرض فقط.');
+ const r=await db.from('customer_invoices').select('*').eq('id',id).maybeSingle();if(r.error||!r.data)return alert(r.error?.message||'الفاتورة غير موجودة');
+ const x=r.data;if(!customerInvoiceInCurrentScope(x))return alert('هذه الفاتورة لا تنتمي إلى نطاق العرض الحالي.');const cur=x.currency||'IQD',remaining=Math.max(0,Number(x.amount||0)-Number(x.paid_amount||0));
+ if(!remaining)return alert('الفاتورة مسددة بالكامل.');
+ const amount=Number(prompt('المتبقي: '+fmt(remaining)+' '+cur+'\\nأدخل المبلغ المقبوض فعليًا:',remaining));
+ if(!amount||amount<=0||amount>remaining+0.000001)return alert('المبلغ غير صحيح.');
+ const method=prompt('طريقة الدفع: نقدي / تحويل / مصرف', 'نقدي')||'نقدي';
+ const reference=prompt('المرجع (اختياري):','')||null;
+ const rate=cur==='SAR'?410:cur==='USD'?Number(prompt('سعر الدولار مقابل الدينار:','1600')||0):1;
+ if((cur==='USD'||cur==='SAR')&&!rate)return alert('سعر الصرف مطلوب.');
+ const amountIqd=cur==='IQD'?amount:cur==='SAR'?amount*410:amount*rate;
+ const userId=qawafelUserId();
+ const ins=await db.from('customer_invoice_payments').insert({invoice_id:id,amount,currency:cur,amount_iqd:Number(amountIqd.toFixed(2)),payment_method:method,payment_date:new Date().toISOString(),reference,created_by:userId||null});
+ if(ins.error)return alert('تعذر تسجيل الدفعة: '+ins.error.message);
+ const newPaid=Number(x.paid_amount||0)+amount,newStatus=newPaid+0.000001>=Number(x.amount||0)?'paid':'partial';
+ const up=await db.from('customer_invoices').update({paid_amount:newPaid,paid_amount_iqd:Number((Number(x.paid_amount_iqd||0)+amountIqd).toFixed(2)),status:newStatus,paid_at:newStatus==='paid'?new Date().toISOString():null}).eq('id',id);
+ if(up.error){alert('تم تسجيل الدفعة لكن تعذر تحديث حالة الفاتورة: '+up.error.message);return}
+ await loadCustomerInvoices();await showCustomerInvoice(id);alert('✅ تم تسجيل الدفعة وتحديث حالة الفاتورة إلى '+(newStatus==='paid'?'مدفوعة':'مدفوعة جزئيًا')+'.');
+}
+async function createCustomerInvoiceFromWallet(){
+ if(LEGACY_ACCOUNTING_VIEW)return alert('الأرشيف المحاسبي للعرض فقط.');
+ const used=(await db.from('customer_invoices').select('supplier_wallet_tx_id')).data||[];
+ const usedIds=new Set(used.map(x=>x.supplier_wallet_tx_id).filter(Boolean));
+ const candidates=WALLET_TX.filter(x=>x.transaction_type==='withdrawal'&&!usedIds.has(x.id));
+ if(!candidates.length)return alert('لا توجد سحوبات من خزائن الموردين غير مرتبطة بفاتورة.');
+ const labels=candidates.map((x,i)=>{const s=SUPPLIERS.find(a=>a.id===x.supplier_id);return (i+1)+'. '+(s?.name||'مورد')+' — '+fmt(x.amount)+' '+x.currency+' — '+(x.description||'حركة خزينة')}).join('\\n');
+ const pick=prompt('اختر رقم حركة السحب التي تريد إصدار فاتورة عليها:\\n\\n'+labels,'1');if(pick===null)return;
+ const x=candidates[Number(pick)-1];if(!x)return alert('الاختيار غير صحيح.');
+ const buyer=prompt('اسم العميل / الشريك:', 'الشريك')||'الشريك';
+ const desc=prompt('وصف الخدمة:',x.description||'خدمة مشتراة لصالح العميل')||x.description||'خدمة مشتراة لصالح العميل';
+ const notes=prompt('ملاحظات الفاتورة:','فاتورة صادرة مقابل خدمة تم شراؤها لصالح العميل. لا تنشئ خصمًا ثانيًا من خزينة المورد.')||'';
+ const supplier=SUPPLIERS.find(a=>a.id===x.supplier_id);
+ const ins=await db.from('customer_invoices').insert({buyer_name:buyer,buyer_type:'customer',service_description:desc,supplier_id:x.supplier_id,supplier_wallet_tx_id:x.id,source_type:'supplier_wallet_transaction',source_id:x.id,amount:x.amount,currency:x.currency,amount_iqd:x.amount_iqd,paid_amount:0,paid_amount_iqd:0,status:'unpaid',issued_at:x.transaction_date,due_date:null,notes:notes});
+ if(ins.error)return alert('تعذر إنشاء الفاتورة: '+ins.error.message);
+ await loadCustomerInvoices();alert('✅ تم إنشاء الفاتورة وربطها بحركة خزينة المورد '+(supplier?.name||'')+'. لم يتم خصم أي مبلغ إضافي.');
+}
+function printCustomerInvoice(id){
+ db.from('customer_invoices').select('*,suppliers(name)').eq('id',id).maybeSingle().then(r=>{
+  if(r.error||!r.data)return alert(r.error?.message||'الفاتورة غير موجودة');
+  const x=r.data,cur=x.currency||'IQD',rem=Math.max(0,Number(x.amount||0)-Number(x.paid_amount||0));
+  const w=window.open('','_blank');if(!w)return alert('يرجى السماح بالنوافذ المنبثقة للطباعة');
+  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+esc(x.invoice_number)+'</title><style>body{font-family:Tahoma,Arial;padding:28px;color:#253746}.head{display:flex;justify-content:space-between;border-bottom:3px solid #C9A16B;padding-bottom:15px;margin-bottom:18px}.box{border:1px solid #dfe7ec;border-radius:10px;padding:12px;margin:10px 0}.total{font-size:22px;font-weight:900}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}table{width:100%;border-collapse:collapse;margin-top:15px}th,td{border:1px solid #dfe7ec;padding:9px;text-align:right;font-size:11px}th{background:#f1f6f9}@media print{body{padding:10px}}</style></head><body><div class="head"><div><h2 style="margin:0">شركة قوافل الحرمين للحج والعمرة</h2><div>فاتورة مستحقات داخلية</div></div><div><b>'+esc(x.invoice_number)+'</b><br>'+fmtDate(x.issued_at)+'</div></div><div class="grid"><div class="box"><b>العميل</b><br>'+esc(x.buyer_name||'—')+'</div><div class="box"><b>المورد</b><br>'+esc(x.suppliers?.name||'—')+'</div><div class="box"><b>الحالة</b><br>'+esc(x.status)+'</div></div><div class="box"><b>الخدمة</b><br>'+esc(x.service_description||'—')+'</div><table><thead><tr><th>البيان</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th></tr></thead><tbody><tr><td>مستحق العميل</td><td class="total">'+fmt(x.amount)+' '+esc(cur)+'</td><td>'+fmt(x.paid_amount||0)+' '+esc(cur)+'</td><td class="total">'+fmt(rem)+' '+esc(cur)+'</td></tr></tbody></table><div class="box">المعادل بالدينار العراقي: <b>'+fmt(x.amount_iqd||0)+' د.ع</b><br>'+esc(x.notes||'')+'</div><div style="margin-top:45px;font-size:10px;text-align:center">هذه الفاتورة مرتبطة بالحركة الأصلية ولا تنشئ خصمًا ماليًا ثانيًا.</div></body></html>');
+  w.document.close();w.focus();setTimeout(()=>w.print(),300);
+ });
+}
+
+let INSTALLMENT_CUSTOMERS=[];
+async function loadInstallmentCustomers(){
+ const box=$('installmentRows'); if(!box)return;
+ box.innerHTML='<div class="msg">جاري جلب المسجلين بنظام الأقساط...</div>';
+ try{
+  const [ir,pr,br,pm]=await Promise.all([
+   db.from('installment_plans').select('*').order('due_date',{ascending:true}),
+   db.from('pilgrims').select('id,booking_id,full_name,phone'),
+   db.from('bookings').select('id,booking_number,full_name,total_amount,program_id,status'),
+   db.from('payments').select('id,booking_id,amount,currency,payment_method,payment_date,notes').order('payment_date',{ascending:false})
+  ]);
+  if(ir.error)throw ir.error;if(pr.error)throw pr.error;if(br.error)throw br.error;if(pm.error)throw pm.error;
+  const plans=ir.data||[], pilgrims=pr.data||[], bookings=br.data||[], payments=pm.data||[];
+  const map={};
+  plans.forEach(x=>{if(!map[x.booking_id])map[x.booking_id]={plans:[],paid:0};map[x.booking_id].plans.push(x);});
+  payments.forEach(x=>{if(map[x.booking_id])map[x.booking_id].paid+=Number(x.amount||0);});
+  INSTALLMENT_CUSTOMERS=Object.entries(map).map(([bookingId,v])=>{
+   const b=bookings.find(x=>x.id===bookingId)||{}; const p=pilgrims.find(x=>x.booking_id===bookingId)||{};
+   const total=Number(b.total_amount||v.plans.reduce((s,x)=>s+Number(x.amount||0),0)); const paid=Math.min(Number(v.paid||0),total);
+   const remaining=Math.max(total-paid,0); const today=new Date().toISOString().slice(0,10);
+   const overdue=v.plans.some(x=>Number(x.amount||0)>Number(x.paid_amount||0)&&x.due_date&&x.due_date<today);
+   return {bookingId,b,p,total,paid,remaining,overdue,plans:v.plans,payments:payments.filter(x=>x.booking_id===bookingId)};
+  });
+  renderInstallmentCustomers();
+ }catch(e){box.innerHTML='<div class="msg err">تعذر جلب بيانات الأقساط: '+esc(e?.message||e)+'</div>'}
+}
+function renderInstallmentCustomers(){
+ const rows=INSTALLMENT_CUSTOMERS||[], q=String($('installmentSearch')?.value||'').trim().toLowerCase(), f=$('installmentFilter')?.value||'all';
+ const filtered=rows.filter(x=>{
+  const hay=[x.p?.full_name,x.b?.full_name,x.p?.phone,x.b?.booking_number].join(' ').toLowerCase();
+  return (!q||hay.includes(q))&&(f==='all'||(f==='remaining'&&x.remaining>0)||(f==='paid'&&x.remaining<=0)||(f==='overdue'&&x.overdue));
+ });
+ const totalText=moneyByCurrency(rows.map(x=>({amount:x.total,currency:bookingCurrency(x.bookingId)}))),paidText=moneyByCurrency(rows.map(x=>({amount:x.paid,currency:bookingCurrency(x.bookingId)}))),remText=moneyByCurrency(rows.map(x=>({amount:x.remaining,currency:bookingCurrency(x.bookingId)})));
+ $('installmentSummary').innerHTML='<div class="kpi"><span>عدد المسجلين</span><b>'+rows.length+'</b></div><div class="kpi"><span>إجمالي البرامج</span><b>'+totalText+'</b></div><div class="kpi"><span>المدفوع</span><b>'+paidText+'</b></div><div class="kpi"><span>المتبقي بذمتهم</span><b>'+remText+'</b></div>';
+ $('installmentRows').innerHTML='<table><thead><tr><th>المعتمر</th><th>الحجز</th><th>إجمالي البرنامج</th><th>المدفوع</th><th>المتبقي</th><th>الأقساط</th><th>الحالة</th><th>إدارة</th></tr></thead><tbody>'+
+ (filtered.map(x=>'<tr><td><b>'+esc(x.p?.full_name||x.b?.full_name||'—')+'</b><br><small>'+esc(x.p?.phone||'')+'</small></td><td>'+esc(x.b?.booking_number||'—')+'</td><td>'+fmt(x.total)+' '+esc(bookingCurrency(x.bookingId))+'</td><td>'+fmt(x.paid)+' '+esc(bookingCurrency(x.bookingId))+'</td><td><b style="color:'+(x.remaining>0?'#a33':'#176644')+'">'+fmt(x.remaining)+' '+esc(bookingCurrency(x.bookingId))+'</b></td><td>'+x.plans.length+'</td><td>'+(x.remaining<=0?'🟢 مسدد':x.overdue?'🔴 متأخر':'🟠 مستمر')+'</td><td><button class="btn primary" onclick="openFinanceInstallment(&quot;'+x.bookingId+'&quot;)">💳 إدارة الدفعات</button></td></tr>').join('')||'<tr><td colspan="8">لا توجد نتائج</td></tr>')+'</tbody></table>';
+}
+function printOverdueInstallmentCustomers(){
+ const today=new Date().toISOString().slice(0,10);
+ const q=String($('installmentSearch')?.value||'').trim().toLowerCase();
+ const overdue=(INSTALLMENT_CUSTOMERS||[]).map(x=>{
+  const plans=(x.plans||[]).filter(p=>{
+   const rem=Math.max(Number(p.amount||0)-Number(p.paid_amount||0),0);
+   return rem>0&&p.due_date&&p.due_date<today;
+  });
+  return {...x,overduePlans:plans,overdueAmount:plans.reduce((s,p)=>s+Math.max(Number(p.amount||0)-Number(p.paid_amount||0),0),0)};
+ }).filter(x=>x.overduePlans.length>0)
+  .filter(x=>!q||[x.p?.full_name,x.b?.full_name,x.p?.phone,x.b?.booking_number].join(' ').toLowerCase().includes(q))
+  .sort((a,b)=>b.overdueAmount-a.overdueAmount);
+ if(!overdue.length)return alert('لا توجد أقساط متأخرة للطباعة حسب البيانات الحالية.');
+ const total=overdue.reduce((s,x)=>s+x.overdueAmount,0);
+ const rows=overdue.map((x,i)=>{
+  const name=x.p?.full_name||x.b?.full_name||'—';
+  const phone=x.p?.phone||'—';
+  const booking=x.b?.booking_number||'—';
+  const dates=x.overduePlans.map(p=>'القسط '+esc(p.installment_number||'—')+' ('+esc(p.due_date||'—')+'): '+fmt(Math.max(Number(p.amount||0)-Number(p.paid_amount||0),0))).join('<br>');
+  return '<tr><td>'+(i+1)+'</td><td><b>'+esc(name)+'</b></td><td>'+esc(phone)+'</td><td>'+esc(booking)+'</td><td>'+esc(programName(x.b?.program_id))+'</td><td>'+dates+'</td><td class="amount">'+fmt(x.overdueAmount)+'</td></tr>';
+ }).join('');
+ const w=window.open('','_blank','width=1000,height=900');
+ if(!w)return alert('يرجى السماح بالنوافذ المنبثقة لطباعة القائمة.');
+ w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>قائمة الأقساط المتأخرة - قوافل الحرمين</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#18364d;margin:0;padding:22px}.head{text-align:center;border-bottom:2px solid #18364d;padding-bottom:12px}.head h1{margin:0 0 6px;font-size:22px}.meta{display:flex;justify-content:space-between;gap:12px;margin:14px 0;font-size:12px}.summary{display:flex;gap:12px;margin:12px 0}.summary div{border:1px solid #dce3e7;border-radius:8px;padding:10px;flex:1}.summary b{display:block;font-size:18px;margin-top:5px;color:#a33}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #dce3e7;padding:8px;text-align:right;font-size:10px;vertical-align:top}th{background:#eef3f6;color:#18364d}.amount{font-weight:900;color:#a33;white-space:nowrap}.foot{text-align:center;margin-top:18px;font-size:10px;color:#718390}@page{size:A4 portrait;margin:12mm}@media print{body{padding:0}.no-print{display:none}}</style></head><body><div class="head"><h1>شركة قوافل الحرمين للحج والعمرة</h1><div>قائمة المعتمرين الذين عليهم أقساط متأخرة</div></div><div class="meta"><span>تاريخ الطباعة: '+esc(new Date().toLocaleDateString('ar-IQ'))+'</span><span>عدد المعتمرين: '+overdue.length+'</span></div><div class="summary"><div>عدد المعتمرين المتأخرين<b>'+overdue.length+'</b></div><div>إجمالي الأقساط المتأخرة<b>'+fmt(total)+'</b></div></div><table><thead><tr><th>#</th><th>اسم المعتمر</th><th>رقم الهاتف</th><th>رقم الحجز</th><th>البرنامج</th><th>تفاصيل الأقساط المتأخرة وتواريخها</th><th>إجمالي المتأخر</th></tr></thead><tbody>'+rows+'</tbody></table><div class="foot">هذه القائمة مستخرجة من بيانات الأقساط المسجلة في منصة قوافل الحرمين.</div><button class="no-print" onclick="window.print()" style="margin-top:16px;padding:10px 18px">طباعة</button><script>window.onload=function(){setTimeout(function(){window.print()},250)}<\\/script></body></html>');
+ w.document.close();
+}
+
+function printInstallmentStatement(x){
+ const name=x.p?.full_name||x.b?.full_name||'المعتمر';
+ const booking=x.b?.booking_number||'—';
+ const total=Number(x.total||0),paid=Number(x.paid||0),remaining=Number(x.remaining||0);
+ const guarantor=x.b?.guarantor_name||'—',gphone=x.b?.guarantor_phone||'—',relation=x.b?.guarantor_relation||'—';
+ const program=programName(x.b?.program_id);
+ const rows=(x.plans||[]).map(p=>{const amount=Number(p.amount||0),pp=Number(p.paid_amount||0),rem=Math.max(amount-pp,0);return '<tr><td>'+esc(p.installment_number)+'</td><td>'+esc(p.due_date||'—')+'</td><td>'+fmt(amount)+'</td><td>'+fmt(pp)+'</td><td>'+fmt(rem)+'</td><td>'+(rem<=0?'مسدد':p.due_date<new Date().toISOString().slice(0,10)?'متأخر':'مستحق')+'</td></tr>'}).join('');
+ const w=window.open('','_blank','width=900,height=900');
+ if(!w){alert('السماح بالنوافذ المنبثقة مطلوب لطباعة كشف الحساب.');return;}
+ w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كشف حساب أقساط - '+esc(name)+'</title><style>body{font-family:Tahoma,Arial;margin:0;background:#F4F5F6;color:#18364d}.sheet{width:850px;max-width:94%;margin:25px auto;background:#fff;padding:28px;box-sizing:border-box}.head{text-align:center;border-bottom:2px solid #18364d;padding-bottom:15px}.head h1{margin:0}.meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0}.box{border:1px solid #d9e1e6;padding:10px;border-radius:7px}.box span{display:block;color:#71808b;font-size:11px;margin-bottom:4px}.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}.sum{padding:14px;text-align:center;background:#f7f9fa;border-radius:8px}.sum b{display:block;font-size:20px;margin-top:6px}.sum .remain{color:#a33}table{width:100%;border-collapse:collapse;margin-top:15px}th,td{border:1px solid #dce3e7;padding:8px;text-align:center;font-size:12px}th{background:#f0f3f5}.foot{text-align:center;margin-top:25px;font-size:11px;color:#687984}@media print{body{background:#fff}.sheet{width:auto;max-width:none;margin:0;padding:15px}}</style></head><body><div class="sheet"><div class="head"><h1>قوافل الحرمين</h1><div>كشف حساب مشترك بنظام الأقساط</div><div style="margin-top:7px">تاريخ الإصدار: '+esc(new Date().toLocaleDateString('ar-IQ'))+'</div></div><div class="meta"><div class="box"><span>اسم المعتمر</span><b>'+esc(name)+'</b></div><div class="box"><span>رقم الحجز</span><b>'+esc(booking)+'</b></div><div class="box"><span>الرحلة / البرنامج</span><b>'+esc(program)+'</b></div><div class="box"><span>الكفيل</span><b>'+esc(guarantor)+'</b><br><small>'+esc(gphone)+' — '+esc(relation)+'</small></div></div><div class="summary"><div class="sum">إجمالي البرنامج<b>'+fmt(total)+'</b></div><div class="sum">إجمالي المسدد<b>'+fmt(paid)+'</b></div><div class="sum">المتبقي بذمته<b class="remain">'+fmt(remaining)+'</b></div></div><h3>جدول الأقساط</h3><table><thead><tr><th>القسط</th><th>الاستحقاق</th><th>المبلغ</th><th>المسدد</th><th>المتبقي</th><th>الحالة</th></tr></thead><tbody>'+rows+'</tbody></table><div class="foot">هذا الكشف يوضح المبالغ المسددة والمتبقية وجدول استحقاقات الأقساط.</div></div><script>window.onload=function(){window.print()}<\/script></body></html>');
+ w.document.close();
+}
+
+async function openFinanceInstallment(bookingId){if(LEGACY_ACCOUNTING_VIEW)return alert('الأرشيف المحاسبي للعرض فقط.');
+ const x=INSTALLMENT_CUSTOMERS.find(a=>a.bookingId===bookingId); if(!x)return;
+ const modal=document.createElement('div');modal.className='modal';
+ modal.innerHTML='<div class="modal-card" style="max-width:1050px"><div class="sectionTitle"><h3 style="margin:0">💳 إدارة أقساط '+esc(x.p?.full_name||x.b?.full_name||'المعتمر')+'</h3><div style="display:flex;gap:8px;align-items:center"><button class="btn" id="printFinInst" type="button">🧾 طباعة كشف الحساب</button><button class="btn" id="closeFinInst">إغلاق</button></div></div>'+
+ '<div class="kpis"><div class="kpi"><span>الإجمالي</span><b>'+fmt(x.total)+'</b></div><div class="kpi"><span>المدفوع</span><b>'+fmt(x.paid)+'</b></div><div class="kpi"><span>المتبقي</span><b>'+fmt(x.remaining)+'</b></div></div>'+
+ '<div class="saleBox" style="margin-top:12px"><div class="saleTitle">💰 تسجيل دفعة</div><div class="cols"><div><label>مبلغ الدفعة *</label><input id="finInstAmount" type="number" min="0.01" step="0.01"></div><div><label>طريقة الدفع</label><select id="finInstMethod"><option>نقد</option><option>تحويل مصرفي</option><option>بطاقة</option><option>كي كارد</option><option>أخرى</option></select></div><div><label>تاريخ الدفع</label><input id="finInstDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div><div><label>ملاحظات</label><input id="finInstNotes" placeholder="ملاحظات"></div></div><button id="finInstSave" class="btn p" style="margin-top:10px">✓ تسجيل الدفعة</button></div>'+
+ '<div class="table" style="margin-top:14px"><table><thead><tr><th>القسط</th><th>الاستحقاق</th><th>المبلغ</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th></tr></thead><tbody id="finInstPlans"></tbody></table></div></div>';
+ document.body.appendChild(modal);
+ const draw=()=>{modal.querySelector('#finInstPlans').innerHTML=x.plans.map(p=>{const rem=Math.max(Number(p.amount||0)-Number(p.paid_amount||0),0);return '<tr><td>'+p.installment_number+'</td><td>'+esc(p.due_date||'—')+'</td><td>'+fmt(p.amount)+'</td><td>'+fmt(p.paid_amount)+'</td><td>'+fmt(rem)+'</td><td>'+(rem<=0?'🟢 مسدد':p.due_date<new Date().toISOString().slice(0,10)?'🔴 متأخر':'🟠 مستحق')+'</td></tr>'}).join('')};
+ draw(); modal.querySelector('#closeFinInst').onclick=()=>modal.remove(); modal.querySelector('#printFinInst').onclick=()=>printInstallmentStatement(x);
+ modal.querySelector('#finInstSave').onclick=async()=>{
+  const btn=modal.querySelector('#finInstSave'),amount=Number(modal.querySelector('#finInstAmount').value||0),method=modal.querySelector('#finInstMethod').value,date=modal.querySelector('#finInstDate').value,notes=modal.querySelector('#finInstNotes').value.trim();
+  if(!amount||amount<=0)return alert('أدخل مبلغ الدفعة.');
+  if(amount>x.remaining)return alert('المبلغ أكبر من المتبقي بذمة المعتمر: '+fmt(x.remaining));
+  btn.disabled=true;btn.textContent='جارٍ التسجيل...';
+  try{
+   const r=await db.rpc('record_installment_payment_flexible',{p_booking_id:bookingId,p_amount:amount,p_start_installment_id:null,p_payment_date:date+'T12:00:00',p_payment_method:method,p_notes:notes||null});
+   if(r.error)throw r.error;
+   alert('تم تسجيل الدفعة بنجاح ✅');
+   await loadInstallmentCustomers(); const nx=INSTALLMENT_CUSTOMERS.find(a=>a.bookingId===bookingId); if(nx){x.plans=nx.plans;x.paid=nx.paid;x.remaining=nx.remaining;x.total=nx.total;draw();}
+   modal.querySelector('#finInstAmount').value='';btn.disabled=false;btn.textContent='✓ تسجيل الدفعة';
+  }catch(e){btn.disabled=false;btn.textContent='✓ تسجيل الدفعة';alert('تعذر تسجيل الدفعة: '+(e?.message||e))}
+ };
+}
+
+
+let DEBTORS=[];
+async function loadDebtors(){
+ const box=$('debtRows');if(!box)return;
+ try{
+  DEBTORS=BOOK.map(b=>{const paid=bookingPaid(b.id);return {...b,paid,remaining:Math.max(Number(b.total_amount||0)-paid,0)}}).filter(x=>x.remaining>0);
+  const sel=$('debtProgram');if(sel){const old=sel.value;sel.innerHTML='<option value="">كل رحلات النظام الحالي</option>'+ACCOUNTING_PROGS.map(p=>'<option value="'+p.id+'">'+esc(p.title)+'</option>').join('');sel.value=old;}
+  renderDebtors();
+ }catch(e){box.innerHTML='<div class="msg err">تعذر جلب الذمم: '+esc(e?.message||e)+'</div>'}
+}
+function renderDebtors(){
+ const q=String($('debtSearch')?.value||'').trim().toLowerCase(),pf=$('debtProgram')?.value||'',sort=$('debtSort')?.value||'remaining';
+ let a=DEBTORS.filter(x=>(!q||[x.full_name,x.booking_number].join(' ').toLowerCase().includes(q))&&(!pf||x.program_id===pf));
+ a.sort((x,y)=>sort==='name'?String(x.full_name||'').localeCompare(String(y.full_name||''),'ar'):sort==='date'?new Date(y.created_at)-new Date(x.created_at):y.remaining-x.remaining);
+ const totalText=moneyByCurrency(a.map(x=>({amount:x.total_amount,currency:bookingCurrency(x.id)}))),paidText=moneyByCurrency(a.map(x=>({amount:x.paid,currency:bookingCurrency(x.id)}))),remText=moneyByCurrency(a.map(x=>({amount:x.remaining,currency:bookingCurrency(x.id)})));
+ $('debtSummary').innerHTML='<div class="kpi"><span>عدد المديونين</span><b>'+a.length+'</b></div><div class="kpi"><span>إجمالي الحجوزات</span><b>'+totalText+'</b></div><div class="kpi"><span>المدفوع</span><b>'+paidText+'</b></div><div class="kpi"><span>إجمالي المتبقي</span><b>'+remText+'</b></div>';
+ $('debtRows').innerHTML='<table><thead><tr><th>المعتمر</th><th>الرحلة</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+
+ (a.map(x=>'<tr><td><b>'+esc(x.full_name||'—')+'</b><br><small>'+esc(x.booking_number||'')+'</small></td><td>'+esc(programName(x.program_id))+'</td><td>'+fmt(x.total_amount)+' '+esc(bookingCurrency(x.id))+'</td><td>'+fmt(x.paid)+' '+esc(bookingCurrency(x.id))+'</td><td><b style="color:#a33">'+fmt(x.remaining)+' '+esc(bookingCurrency(x.id))+'</b></td><td>'+((x.paid>0)?'🟠 جزئي':'🔴 غير مسدد')+'</td><td>'+(LEGACY_ACCOUNTING_VIEW?'<span class="muted">أرشيف</span>':'<button class="btn primary" onclick="payBooking(\''+x.id+'\')">💰 تسجيل دفعة</button>')+'</td></tr>').join('')||'<tr><td colspan="7">لا توجد ذمم مستحقة.</td></tr>')+'</tbody></table>';
+}
+function showTab(id,el){document.querySelectorAll('main section[id]').forEach(s=>s.classList.add('hidden'));$(id).classList.remove('hidden');document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');if(id==='receivables')loadCustomerInvoices();if(id==='installments')loadInstallmentCustomers();if(id==='debts')loadDebtors()}
+function programName(id){const p=PROGS.find(x=>x.id===id);return p?p.title:'—'}function fmtDate(v){return v?new Date(v).toLocaleDateString('ar-IQ'):''}function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+init();
+setTimeout(()=>{if(FOCUS_PROGRAM_ID){const ef=$('expenseProgramFilter');if(ef)ef.value=FOCUS_PROGRAM_ID;renderExpenseTable();const outTab=[...document.querySelectorAll('.tab')].find(x=>x.textContent.includes('الصرف'));if(outTab)showTab('out',outTab);renderTripFocus();}},500);
+</script>
+</body></html};const currencies=[...new Set([...rowsIn,...rowsOut].map(x=>(x.currency||'IQD').toUpperCase()))];return currencies.map(cur=>{const i=rowsIn.filter(x=>(x.currency||'IQD').toUpperCase()===cur).reduce((s,x)=>s+Number(x.amount||0),0),o=rowsOut.filter(x=>(x.currency||'IQD').toUpperCase()===cur).reduce((s,x)=>s+Number(x.amount||0),0);return fmt(i-o)+' '+(labels[cur]||cur)}).join('<br>')||'0'}
 function expenseRows(O=officialTx()){
  const manual=O.filter(x=>x.direction==='out').map(x=>({...x,_source:'النظام المالي'}));
  const wallet=WALLET_TX.filter(x=>x.transaction_type==='withdrawal').map(x=>{
