@@ -22,8 +22,8 @@ jobs:
           const fs = require('node:fs');
           const vm = require('node:vm');
           const html = fs.readFileSync('financial.html', 'utf8');
-          const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
-          const inline = scripts.filter(([, attrs, body]) => !/\\bsrc\\s*=/.test(attrs) && body.trim());
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+          const inline = scripts.filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
           if (!inline.length) throw new Error('No inline scripts found in financial.html');
           inline.forEach(([, attrs, body], index) => {
             try {
