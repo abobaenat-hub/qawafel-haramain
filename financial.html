@@ -1398,7 +1398,7 @@ async function customerInvoiceInCurrentScope(x){
  if(LEGACY_ACCOUNTING_VIEW)return false;
  return issued>=ACCOUNTING_START_DATE;
 }
-function loadCustomerInvoices(){
+async function loadCustomerInvoices(){
  const box=$('customerInvoiceRows'),sum=$('receivableSummary'),msg=$('customerInvoiceMsg');
  if(!box)return;
  box.innerHTML='<tr><td colspan="10" style="text-align:center;padding:20px">جاري تحميل المستحقات...</td></tr>';
