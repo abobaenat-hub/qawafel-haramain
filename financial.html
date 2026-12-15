@@ -1075,7 +1075,7 @@ function renderAll(){
  const due=BOOK.reduce((s,b)=>s+Math.max(0,Number(b.total_amount||0)-bookingPaid(b.id)),0);
  const tripAccounting=dashboardTripAccounting(),tripIn=tripAccounting.transactions.filter(x=>x.direction==='in'),tripOut=tripAccounting.transactions.filter(x=>x.direction==='out');
  $('inTotal').innerHTML=moneyByCurrency(tripIn);
- $('outTotal').innerHTML=fmt(actualExpenseIqd(tripAccounting.transactions))+' د.ع';
+ const tripExpenseIqd=tripOut.reduce((sum,x)=>sum+financeAmountIqd(x),0)+tripAccounting.wallet.filter(x=>x.transaction_type==='withdrawal').reduce((sum,x)=>sum+walletWithdrawalIqd(x),0);$('outTotal').innerHTML=fmt(tripExpenseIqd)+' د.ع';
  $('netTotal').innerHTML=netByCurrency(tripIn,tripOut);
  const tripLabel=tripAccounting.trip?esc(tripAccounting.trip.title)+' — 1/12/2026':'رحلة 1/12/2026 غير موجودة';
  $('dashboardText').innerHTML='<b>ملخص الحركة النقدية: '+tripLabel+'</b><br><span class="muted">الوارد الفعلي والصرف الفعلي وصافي حركة النقد في البطاقات أعلاه تخص رحلة 1/12/2026 فقط، ولا تشمل بقية الرحلات.</span>';
