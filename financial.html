@@ -610,25 +610,29 @@ async function login(){
 }
 async function signOut(){try{await db.auth.signOut()}catch(e){console.error('finance signOut',e)}location.href='./internal.html'}
 async function init(){
+ let session=null, bridge=null, bridgeState='غير موجود', storedSession='غير موجود', diagnostic='';
  try{
-  let {data,error}=await db.auth.getSession();
-  if(error)throw error;
-  if(!data?.session){
-   let handoff=null;
-   try{
-    handoff=JSON.parse(sessionStorage.getItem('qawafel_auth_handoff')||'null')
-      ||JSON.parse(localStorage.getItem('qawafel_auth_bridge')||'null');
-   }catch(e){console.warn('finance auth handoff read failed',e)}
-   if(handoff?.access_token&&handoff?.refresh_token){
-    const restored=await db.auth.setSession({access_token:handoff.access_token,refresh_token:handoff.refresh_token});
-    if(!restored.error&&restored.data?.session)data={session:restored.data.session};
-    else if(restored.error)throw new Error('تعذرت استعادة جلسة لوحة الإدارة: '+restored.error.message);
-   }
+  try{
+   bridge=JSON.parse(localStorage.getItem('qawafel_auth_bridge')||'null')
+     ||JSON.parse(sessionStorage.getItem('qawafel_auth_handoff')||'null');
+   if(bridge?.access_token&&bridge?.refresh_token)bridgeState='موجود';
+  }catch(e){diagnostic='قراءة رمز التسليم: '+(e?.message||e)}
+  try{
+   const raw=localStorage.getItem(FINANCE_AUTH_STORAGE_KEY);
+   if(raw){storedSession='موجود';}
+  }catch(e){diagnostic='قراءة تخزين المصادقة: '+(e?.message||e)}
+  const current=await db.auth.getSession();
+  if(current.error)diagnostic='قراءة جلسة Supabase: '+current.error.message;
+  session=current.data?.session||null;
+  if(!session?.access_token&&bridge?.access_token&&bridge?.refresh_token){
+   const restored=await db.auth.setSession({access_token:bridge.access_token,refresh_token:bridge.refresh_token});
+   if(restored.error)diagnostic='رفضت Supabase استعادة الجلسة: '+restored.error.message;
+   else session=restored.data?.session||null;
   }
-  FINANCE_AUTH_SESSION=data?.session||null;
-  if(!FINANCE_AUTH_SESSION?.user?.id){
+  FINANCE_AUTH_SESSION=session;
+  if(!session?.access_token||!session?.user?.id){
    $('login').classList.remove('hidden');$('app').classList.add('hidden');
-   $('loginMsg').innerHTML='<div class="msg" style="color:#a33">لم يتم العثور على جلسة مدير عام فعالة. ارجع إلى لوحة الإدارة وسجّل الدخول مرة واحدة، ثم افتح المالية من داخلها.</div>';
+   $('loginMsg').innerHTML='<div class="msg" style="color:#a33;line-height:1.9"><b>تعذر الدخول التلقائي.</b><br>الجلسة المحفوظة: '+storedSession+'<br>رمز الانتقال: '+bridgeState+'<br>التفاصيل: '+esc(diagnostic||'لم تعثر الصفحة على جلسة صالحة.')+'</div>';
    return;
   }
   $('login').classList.add('hidden');$('app').classList.remove('hidden');
