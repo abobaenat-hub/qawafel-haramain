@@ -1,0 +1,39 @@
+name: Financial page regression guard
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  validate-financial-page:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate every inline script in financial.html
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const html = fs.readFileSync('financial.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
+          const inline = scripts.filter(([, attrs, body]) => !/\\bsrc\\s*=/.test(attrs) && body.trim());
+          if (!inline.length) throw new Error('No inline scripts found in financial.html');
+          inline.forEach(([, attrs, body], index) => {
+            try {
+              new vm.Script(body, { filename: `financial.html:inline-script-${index + 1}` });
+            } catch (error) {
+              console.error(`Syntax error in financial.html inline script ${index + 1}:`);
+              console.error(error.message);
+              process.exitCode = 1;
+            }
+          });
+          if (process.exitCode) process.exit(process.exitCode);
+          console.log(`Validated ${inline.length} inline scripts in financial.html.`);
+          NODE
