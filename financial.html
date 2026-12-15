@@ -835,7 +835,15 @@ function getSharedAllocations(){
  return {rows:ids.map((id,i)=>({program_id:id,allocated_amount:Number(parts[i].toFixed(2))}))};
 }
 function officialTx(){return TX;}function renderSettlement(){const box=$('settlementRows');if(!box)return;box.innerHTML=COMPLETED_PENDING.map(p=>{const bs=BOOK.filter(b=>b.program_id===p.id),sales=bs.reduce((s,b)=>s+Number(b.total_amount||0),0),paid=bs.reduce((s,b)=>s+bookingPaid(b.id),0),due=Math.max(0,sales-paid),cur=p.currency||'IQD';return '<div class="msg" style="margin-bottom:10px"><b>'+esc(p.title)+'</b><br>عدد الحجوزات: '+bs.length+' — إجمالي الحجوزات: '+fmt(sales)+' '+esc(cur)+' — المقبوض: '+fmt(paid)+' '+esc(cur)+' — المتبقي: '+fmt(due)+' '+esc(cur)+'<br><span class="muted">هذه الرحلة ضمن المحاسبة الجديدة، وتبقى حركاتها ضمن السجل الرسمي.</span></div>'}).join('')||'<div class="msg">لا توجد رحلات مكتملة ضمن النظام المحاسبي الجديد حاليًا.</div>'}function moneyByCurrency(rows){const g={};rows.forEach(x=>{const cur=x.currency||'IQD';g[cur]=(g[cur]||0)+Number(x.amount||0)});const labels={IQD:'د.ع',SAR:'ر.س',USD:'$'};return Object.entries(g).map(([cur,v])=>fmt(v)+' '+(labels[cur]||cur)).join(' — ')||'0'}
-function netByCurrency(rowsIn,rowsOut){const labels={IQD:'د.ع',SAR:'ر.س',USD:'$'};return ['IQD','SAR','USD'].map(cur=>{const i=rowsIn.filter(x=>(x.currency||'IQD')===cur).reduce((s,x)=>s+Number(x.amount||0),0),o=rowsOut.filter(x=>(x.currency||'IQD')===cur).reduce((s,x)=>s+Number(x.amount||0),0),n=i-o;return fmt(n)+' '+labels[cur]}).join('<br>')}
+function netByCurrency(rowsIn,rowsOut){
+ const labels={IQD:'د.ع',SAR:'ر.س',USD:String.fromCharCode(36)};
+ const currencies=[...new Set([...rowsIn,...rowsOut].map(x=>(x.currency||'IQD').toUpperCase()))];
+ return currencies.map(cur=>{
+  const incoming=rowsIn.filter(x=>(x.currency||'IQD').toUpperCase()===cur).reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const outgoing=rowsOut.filter(x=>(x.currency||'IQD').toUpperCase()===cur).reduce((sum,x)=>sum+Number(x.amount||0),0);
+  return fmt(incoming-outgoing)+' '+(labels[cur]||cur);
+ }).join('<br>')||'0';
+}
 function expenseRows(O=officialTx()){
  const manual=O.filter(x=>x.direction==='out').map(x=>({...x,_source:'النظام المالي'}));
  const wallet=WALLET_TX.filter(x=>x.transaction_type==='withdrawal').map(x=>{
