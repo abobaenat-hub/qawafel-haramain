@@ -19,7 +19,7 @@ label{display:block;font-weight:800;font-size:13px;margin:14px 0 6px}input,selec
 @media(max-width:850px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.tripcards{grid-template-columns:1fr}.wrap{padding:14px}}@media(max-width:520px){.stats{grid-template-columns:1fr}.row2{grid-template-columns:1fr}}
 /* تحسين حقول التاريخ في العربية: منع ظهور رموز اتجاهية غير مفهومة */
 .stay-night-field{min-width:0}.night-quick-picks{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}.night-pick{border:1px solid #d6dee4;background:#fff;color:#344d60;border-radius:999px;padding:7px 12px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;transition:.15s}.night-pick:hover{border-color:var(--gold);background:#fffaf1}.night-pick.active{background:#182B3F;color:#fff;border-color:#182B3F;box-shadow:0 2px 8px rgba(24,43,63,.16)}@media(max-width:520px){.night-pick{padding:7px 10px;font-size:11px}}
-.date-input-wrap{position:relative;width:100%}.date-display-field{direction:rtl!important;text-align:right!important;unicode-bidi:isolate!important;min-height:44px;padding:12px 12px 12px 42px;background:#fff;cursor:pointer;font-variant-numeric:tabular-nums;letter-spacing:.5px}.date-display-field::placeholder{color:#7b8790;opacity:1}.date-calendar-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#536879;font-size:20px;pointer-events:none}.date-picker-overlay{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:2}
+.auto-date-field{background:#f2f6f8!important;color:#18364d;font-weight:800;cursor:default!important}.auto-date-hint{display:block;color:#74828c;font-size:11px;margin-top:5px}.date-input-wrap{position:relative;width:100%}.date-display-field{direction:rtl!important;text-align:right!important;unicode-bidi:isolate!important;min-height:44px;padding:12px 12px 12px 42px;background:#fff;cursor:pointer;font-variant-numeric:tabular-nums;letter-spacing:.5px}.date-display-field::placeholder{color:#7b8790;opacity:1}.date-calendar-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#536879;font-size:20px;pointer-events:none}.date-picker-overlay{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:2}
 
 @media(max-width:600px){.brand img{width:140px;height:68px}.top{padding:10px 12px}}
 
@@ -219,7 +219,7 @@ label{display:block;font-weight:800;font-size:13px;margin:14px 0 6px}input,selec
 <input id="id" type="hidden"><label class="required-field">اسم البرنامج</label><input id="title" required placeholder="مثلاً: برنامج عمرة رمضان">
 <div class="row2">
   <div><label for="departure_date_picker">تاريخ الذهاب</label><input id="departure_date" type="hidden"><div class="date-input-wrap"><input id="departure_date_display" class="date-display-field" type="text" dir="rtl" readonly placeholder="يوم / شهر / سنة" aria-label="تاريخ الذهاب"><span class="date-calendar-icon">▦</span><input id="departure_date_picker" class="date-picker-overlay" type="date" dir="ltr" aria-label="اختر تاريخ الذهاب"></div></div>
-  <div><label for="return_date_picker">تاريخ العودة</label><input id="return_date" type="hidden"><div class="date-input-wrap"><input id="return_date_display" class="date-display-field" type="text" dir="rtl" readonly placeholder="يوم / شهر / سنة" aria-label="تاريخ العودة"><span class="date-calendar-icon">▦</span><input id="return_date_picker" class="date-picker-overlay" type="date" dir="ltr" aria-label="اختر تاريخ العودة"></div></div>
+  <div><label for="return_date_display">تاريخ العودة (يُحسب تلقائياً)</label><input id="return_date" type="hidden"><div class="date-input-wrap"><input id="return_date_display" class="date-display-field auto-date-field" type="text" dir="rtl" readonly placeholder="يُحدد بعد اختيار تاريخ الذهاب والليالي" aria-label="تاريخ العودة المحسوب تلقائياً"><span class="date-calendar-icon">⌁</span></div><small class="auto-date-hint">يُحسب من تاريخ الذهاب ومجموع ليالي المدينة ومكة</small></div>
 </div>
 <div class="row2 stay-nights-row" style="margin-top:12px">
 <div class="stay-night-field"><label for="city_nights">عدد ليالي المدينة المنورة</label><input id="city_nights" type="number" min="0" max="60" step="1" value="0" placeholder="اختر عدد الليالي أو أدخله"><div class="night-quick-picks" role="group" aria-label="اختيار سريع لليالي المدينة"><button type="button" class="night-pick" data-night-target="city_nights" data-night-value="2">2 ليلتان</button><button type="button" class="night-pick" data-night-target="city_nights" data-night-value="3">3 ليالي</button><button type="button" class="night-pick" data-night-target="city_nights" data-night-value="4">4 ليالي</button><button type="button" class="night-pick" data-night-target="city_nights" data-night-value="5">5 ليالي</button><button type="button" class="night-pick" data-night-target="city_nights" data-night-value="6">6 ليالي</button><button type="button" class="night-pick" data-night-target="city_nights" data-night-value="7">7 ليالي</button><button type="button" class="night-pick" data-night-target="city_nights" data-night-value="8">8 ليالي</button></div></div>
@@ -359,7 +359,21 @@ document.addEventListener('click',e=>{
  const sync=()=>input.closest('.stay-night-field')?.querySelectorAll('.night-pick').forEach(b=>b.classList.toggle('active',Number(b.dataset.nightValue)===Number(input.value)&&input.value!==''));
  input.addEventListener('input',sync);input.addEventListener('change',sync);sync();
 });
-function fill(p){openProgramEditor();for(const k of ['id','title','departure_date','return_date','city_nights','makkah_nights','travel_type','flight_number','departure_airport','arrival_airport','currency','seats_total','seats_available','bus_number','bus_company','driver_name','driver_phone','assistant_driver_name','assistant_driver_phone','driver_id','assistant_driver_id','driver_fee','services','description','status'])if($(k))$(k).value=p[k]??'';syncDateDisplay('departure_date');syncDateDisplay('return_date');$('formTitle').textContent='تعديل البرنامج';$('packagesList').innerHTML='';setTransportFields();if(p.id)loadPackages(p.id)}
+function calculateReturnDate(){
+ const departure=$('departure_date')?.value||'';
+ const city=Number($('city_nights')?.value||0), makkah=Number($('makkah_nights')?.value||0);
+ const total=city+makkah, hidden=$('return_date'), display=$('return_date_display');
+ if(!departure||total<=0){if(hidden)hidden.value='';if(display)display.value='';return;}
+ const [y,m,d]=departure.split('-').map(Number);
+ const date=new Date(Date.UTC(y,m-1,d+total));
+ const iso=date.toISOString().slice(0,10);
+ if(hidden)hidden.value=iso;
+ if(display){const [ry,rm,rd]=iso.split('-');display.value=rd+'/'+rm+'/'+ry;}
+}
+$('departure_date_picker')?.addEventListener('change',()=>{syncDateValue('departure_date');calculateReturnDate()});
+['city_nights','makkah_nights'].forEach(id=>$(id)?.addEventListener('input',calculateReturnDate));
+
+function fill(p){openProgramEditor();for(const k of ['id','title','departure_date','return_date','city_nights','makkah_nights','travel_type','flight_number','departure_airport','arrival_airport','currency','seats_total','seats_available','bus_number','bus_company','driver_name','driver_phone','assistant_driver_name','assistant_driver_phone','driver_id','assistant_driver_id','driver_fee','services','description','status'])if($(k))$(k).value=p[k]??'';syncDateDisplay('departure_date');calculateReturnDate();$('formTitle').textContent='تعديل البرنامج';$('packagesList').innerHTML='';setTransportFields();if(p.id)loadPackages(p.id)}
 function statusName(s){return({draft:'مسودة',published:'منشور',full:'مكتمل',stopped:'متوقف',archived:'مؤرشف'})[s]||s}
 function esc(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
 let allProgramPilgrims=[];
