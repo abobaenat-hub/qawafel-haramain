@@ -181,11 +181,61 @@ body{background:#F4F5F6!important;color:#163e35!important}
  .hero .actions .btn{min-width:0!important}
 }
 </style><link rel="stylesheet" href="./qawafel-theme.css?v=1">
+<style id="homepage-brand-refresh">
+/* Homepage brand header: official emblem + navy/gold typography */
+.head{height:auto!important;background:#fff!important;border-bottom:2px solid #c9a16b!important;box-shadow:0 8px 28px rgba(11,32,53,.09)!important}
+.head .w{height:auto!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;padding:8px 0 0!important}
+.brandline{display:flex!important;align-items:center!important;justify-content:space-between!important;min-height:88px!important;gap:20px!important}
+.brand-lockup{display:flex;align-items:center;gap:13px;direction:rtl;min-width:0}
+.brand-lockup .logo{width:68px!important;height:72px!important;object-fit:contain!important;flex:0 0 68px!important}
+.brand-copy{display:flex;flex-direction:column;gap:5px;white-space:nowrap}
+.brand-copy strong{font-size:clamp(20px,2.1vw,29px);font-weight:900;line-height:1.1;color:#102b45;letter-spacing:-.4px}
+.brand-copy span{font-size:14px;font-weight:800;color:#b58a50}
+.auth-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.auth-actions .btn{border-radius:10px;padding:12px 17px;font-weight:900;box-shadow:0 4px 12px rgba(11,32,53,.08)}
+.auth-actions .admin{background:#102b45!important;color:#fff!important;border:1px solid #c9a16b!important}
+.auth-actions .agenthead{background:#c9a16b!important;color:#102b45!important;border:1px solid #c9a16b!important}
+.auth-actions .userhead{background:#fff!important;color:#102b45!important;border:1px solid #c9a16b!important}
+.nav{border-top:1px solid #edf0f2;justify-content:center;gap:5px}
+.nav a{color:#29465f!important;padding:13px 15px!important;border-bottom:3px solid transparent}
+.nav a:hover,.nav a.active{color:#102b45!important;border-bottom-color:#c9a16b!important}
+.hero{background:#102b45!important}
+.hero:before{background-image:linear-gradient(90deg,rgba(11,32,53,.10) 0%,rgba(11,32,53,.48) 40%,rgba(11,32,53,.94) 78%,#0b2035 100%),url('kaaba.jpg')!important;background-position:center 42%!important}
+.hero .copy{width:57%!important}
+.hero .tag{background:rgba(201,161,107,.16)!important;color:#f0d9b7!important;border:1px solid rgba(201,161,107,.65)!important}
+.hero h1 span{color:#e7c28e!important}
+.hero .gold,.hero .actions .gold{background:#c9a16b!important;color:#102b45!important;border:1px solid #e7d2b3!important}
+.hero .outline{border:1px solid #e7d2b3!important;color:#fff!important;background:rgba(255,255,255,.06)!important}
+.portalbox,.searchbox,.trustbox{border:1px solid #eadcc8!important;box-shadow:0 14px 36px rgba(11,32,53,.10)!important}
+.portalcard.user{background:linear-gradient(125deg,#102b45,#1d3d59)!important}
+.portalcard.agent{background:linear-gradient(125deg,#d8b47f,#bd9158)!important;color:#102b45!important}
+.portalcard.agent h3,.portalcard.agent p{color:#102b45!important}
+.searchbtn{background:#102b45!important;border:1px solid #c9a16b!important}
+.visa{background:linear-gradient(120deg,#0b2035,#173b59)!important;border-top:3px solid #c9a16b}
+.footer{background:#091d30!important;border-top:3px solid #c9a16b}
+@media(max-width:900px){
+ .brandline{min-height:76px!important;gap:8px!important}
+ .brand-lockup{gap:8px}
+ .brand-lockup .logo{width:56px!important;height:62px!important;flex-basis:56px!important}
+ .brand-copy strong{font-size:20px}.brand-copy span{font-size:11px}
+ .auth-actions{gap:5px}
+ .auth-actions .btn{padding:9px 10px!important;font-size:10px!important}
+ .nav{display:none!important}
+}
+@media(max-width:560px){
+ .head .w{padding:5px 10px 0!important}
+ .brandline{min-height:68px!important;align-items:center!important}
+ .brand-lockup .logo{width:48px!important;height:55px!important;flex-basis:48px!important}
+ .brand-copy strong{font-size:17px}.brand-copy span{font-size:10px}
+ .auth-actions .btn{padding:8px 7px!important;font-size:9px!important;border-radius:8px}
+ .hero .copy{width:100%!important}
+}
+</style>
 </head><body>
 <div class="top"><div class="w"><div class="phones"><span>📍 بغداد – العامرية</span><span>📞 +964 778 007 7122</span><span>📞 +964 781 479 9623</span></div><span class="note">رحلتك إلى الحرمين ... مسؤوليتنا</span></div></div>
 <header class="head"><div class="w">
   <div class="brandline">
-    <img class="logo" src="logo-new.svg" alt="شعار قوافل الحرمين للحج والعمرة">
+    <div class="brand-lockup"><img class="logo" src="qawafil-emblem.png" alt="رمز قوافل الحرمين"><div class="brand-copy"><strong>قوافل الحرمين</strong><span>للحج والعمرة</span></div></div>
     <div class="auth-actions" aria-label="بوابات الدخول">
       <a class="btn admin" href="/admin" aria-label="دخول الإدارة">دخول الإدارة</a>
       <a class="btn agenthead" href="/agent" aria-label="بوابة الشركاء">بوابة الشركاء</a>
