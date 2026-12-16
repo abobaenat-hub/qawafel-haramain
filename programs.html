@@ -194,7 +194,7 @@ label{display:block;font-weight:800;font-size:13px;margin:14px 0 6px}input,selec
 <section class="panel">
 <div class="toolbar"><div><h2 style="margin-bottom:4px">البرامج</h2><small>إدارة رحلات العمرة والحج</small></div><button id="newBtn" class="btn gold" type="button">＋ إضافة برنامج</button></div>
 <div id="listMsg"></div>
-<div class="row2" style="margin-bottom:12px"><div><label>بحث عن رحلة</label><input id="tripSearch" placeholder="اسم البرنامج أو الفندق..."></div><div><label>تصفية الحالة</label><select id="tripFilter"><option value="all">كل الرحلات</option><option value="published">منشورة</option><option value="draft">مسودة</option><option value="full">مكتملة</option><option value="stopped">متوقفة</option><option value="archived">مؤرشفة</option></select></div></div>
+<div class="row2" style="margin-bottom:12px"><div><label>بحث عن رحلة</label><input id="tripSearch" placeholder="اسم البرنامج أو الفندق..."></div><div><label>تصفية الحالة</label><select id="tripFilter"><option value="published" selected>منشورة</option><option value="all">كل الرحلات</option><option value="draft">مسودة</option><option value="full">مكتملة</option><option value="stopped">متوقفة</option><option value="archived">مؤرشفة</option></select></div></div>
 <div id="tripCards" class="tripcards"></div>
 <div id="completedTripsSection" class="hidden" style="margin-top:20px;padding-top:18px;border-top:2px solid #e8d7aa">
   <div class="toolbar"><div><h2 style="margin:0 0 4px;color:#8a641c">الرحلات المكتملة</h2><small>رحلات انتهى سفرها وتبقى هنا للمراجعة والرجوع إلى بياناتها المالية والمعتمرين.</small></div><span class="badge full">مكتملة</span></div>
@@ -489,7 +489,7 @@ async function loadPrograms(){
  const B=bookings||[];
  window.__programs=data;
  function render(){
-   const q=($('tripSearch')?.value||'').trim().toLowerCase(), f=$('tripFilter')?.value||'all';
+   const q=($('tripSearch')?.value||'').trim().toLowerCase(), f=$('tripFilter')?.value||'published';
    const matches=p=>{const hay=[p.title,p.travel_type].join(' ').toLowerCase();return !q||hay.includes(q);};
    const rows=data.filter(p=>p.status!=='full'&&(f==='all'||p.status===f)&&matches(p));
    const completedRows=data.filter(p=>p.status==='full'&&matches(p));
