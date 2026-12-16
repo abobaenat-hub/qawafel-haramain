@@ -201,7 +201,7 @@ label{display:block;font-weight:800;font-size:13px;margin:14px 0 6px}input,selec
   <div class="tablewrap"><table><thead><tr><th>الرحلة</th><th>التاريخ</th><th>النوع</th><th>الباقات</th><th>المقاعد</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="completedProgramRows"></tbody></table></div>
 </div>
 <div class="tablewrap"><table><thead><tr><th>البرنامج</th><th>التاريخ</th><th>النوع</th><th>الباقات</th><th>المقاعد</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="programRows"></tbody></table></div>
-</section></div></div>
+</section>
 <div id="programEditorModal" class="program-editor-modal hidden" aria-hidden="true">
   <div class="program-editor-backdrop" data-close-editor></div>
   <section class="program-editor-card" role="dialog" aria-modal="true" aria-labelledby="formTitle">
@@ -214,6 +214,28 @@ label{display:block;font-weight:800;font-size:13px;margin:14px 0 6px}input,selec
       <section class="panel program-form-panel">
         <div id="formMsg"></div>
         <form id="programForm">
+<input id="id" type="hidden"><label class="required-field">اسم البرنامج</label><input id="title" required placeholder="مثلاً: برنامج عمرة رمضان">
+<div class="row2">
+  <div><label for="departure_date_display">تاريخ الذهاب</label><input id="departure_date" type="hidden"><input id="departure_date_display" class="date-text-field" type="text" inputmode="numeric" dir="ltr" placeholder="يوم / شهر / سنة" aria-label="تاريخ الذهاب"></div>
+  <div><label for="return_date_display">تاريخ العودة</label><input id="return_date" type="hidden"><input id="return_date_display" class="date-text-field" type="text" inputmode="numeric" dir="ltr" placeholder="يوم / شهر / سنة" aria-label="تاريخ العودة"></div>
+</div>
+<div class="row2"><div><label class="required-field">نوع البرنامج</label><select id="travel_type"><option value="بر">بر</option><option value="جو">طيران</option><option value="مختلط">مختلط</option></select></div><div><label class="required-field">عملة أسعار الباقات</label><select id="currency"><option value="IQD">د.ع</option><option value="SAR">ريال</option><option value="USD">دولار</option></select></div></div><div id="airTravelBox" class="hidden" style="margin:14px 0;padding:14px;border:1px solid #d9e3e8;border-radius:14px;background:#f7fbff"><div style="font-weight:900;color:#182B3F;margin-bottom:6px">✈️ بيانات الرحلة الجوية</div><small style="display:block;color:#6b7788;margin-bottom:10px">تُضاف بعد معرفة تفاصيل الطيران، ولا تؤثر على إنشاء البرنامج أو نشره.</small><div class="row2"><div><label>رقم الرحلة</label><input id="flight_number" type="text" placeholder="يُملأ لاحقًا"></div><div><label>مطار المغادرة</label><input id="departure_airport" type="text" placeholder="يُملأ لاحقًا"></div></div><label>مطار الوصول</label><input id="arrival_airport" type="text" placeholder="يُملأ لاحقًا"></div>
+<div style="margin:14px 0;padding:14px;border:1px solid #d9e3e8;border-radius:14px;background:#f8fafc">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><b style="color:#182B3F">باقات البرنامج</b><button id="addPackageBtn" type="button" class="btn gold">+ إضافة باقة</button></div>
+  <small style="display:block;color:#6b7788;margin-top:6px">البرنامج هو الرحلة الأساسية فقط. يتم تحديد الفنادق والأسعار والأقساط والمقاعد من خلال باقة أو أكثر داخل البرنامج.</small>
+  <div id="packagesBox" style="margin-top:12px">
+    <div id="packagesList"></div>
+    <small style="display:block;color:#6b7788;margin-top:8px">يمكن إضافة أي عدد من الباقات، ولكل باقة فندق المدينة وفندق مكة وسعرها الخاص.</small>
+  </div>
+</div><input id="purchase_cost" type="hidden"><input id="purchase_cost_currency" type="hidden" value="IQD"><div class="row2"><div><label>إجمالي المقاعد</label><input id="seats_total" type="number" min="0"></div><div><label>المقاعد المتاحة</label><input id="seats_available" type="number" min="0"></div></div>
+<div id="landTransportBox"><div class="row2"><div><label>رقم الباص</label><input id="bus_number"></div><div><label>شركة النقل</label><input id="bus_company"></div></div><div class="row2"><div><label>السائق الرئيسي</label><select id="driver_id"><option value="">اختر السائق الرئيسي...</option></select></div><div><label>أجرة السائق الرئيسي</label><input id="driver_fee" type="number" min="0" placeholder="أجر السائق الرئيسي"></div></div><div class="row2"><div><label>السائق المساعد</label><select id="assistant_driver_id"><option value="">اختر السائق المساعد...</option></select></div><div style="padding:10px;border:1px solid #d9e3e8;border-radius:9px;background:#f8fafc;font-weight:800;color:#182B3F">الأجرة المالية للرحلة تُسجل للسائق الرئيسي فقط</div></div></div><div class="row2"><div><label>مشرف الرحلة</label><select id="supervisor_id"><option value="">اختر المشرف...</option></select></div><div><label>نسبة المشرف</label><div id="supervisorRateHint" style="padding:10px;border:1px solid #d9e3e8;border-radius:9px;background:#f8fafc;font-weight:800;color:#182B3F">1.5% من سعر بيع كل معتمر</div></div><input id="driver_name" type="hidden"><input id="driver_phone" type="hidden"><input id="supervisor_name" type="hidden"><input id="supervisor_phone" type="hidden"></div><div class="row2"><div><label>الحالة</label><select id="status"><option value="draft">مسودة</option><option value="published">منشور</option><option value="full">مكتمل</option><option value="stopped">متوقف</option><option value="archived">مؤرشف</option></select></div></div>
+<label>الخدمات</label><textarea id="services"></textarea><label>الوصف</label><textarea id="description"></textarea>
+<div class="actions" style="margin-top:14px"><a href="./financial.html?v=114" style="display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border-radius:10px;background:#182B3F;color:#fff;text-decoration:none;font-weight:700;margin:6px">💰 الإدارة المالية</a><button class="btn primary" type="submit">حفظ البرنامج</button><button id="resetBtn" class="btn ghost" type="button">إلغاء</button></div>
+</form>
+      </section>
+    </div>
+  </section>
+</div>
 </div></main>
 
 <div id="tripModal" class="trip-modal hidden" aria-hidden="true">
