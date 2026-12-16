@@ -136,7 +136,7 @@ async function load(){
   if(!PROGRAMS.length){$('groupProgramSelect').innerHTML='<div class="notice">تم الاتصال بقاعدة البيانات، لكن لم تُرجع قائمة الرحلات أي سجلات.</div>';}
   else { renderPilgrimLinker(); }
   const [ar,sr,br,pr,agr]=await Promise.all([
-    db.from('travel_agreements').select('*').order('created_at',{ascending:false}),
+    db.from('travel_agreements').select('*').is('archived_at',null).order('created_at',{ascending:false}),
     db.from('travel_agreement_assignments').select('*').order('slot_number'),
     db.from('bookings').select('id,program_id'),
     db.from('pilgrims').select('id,full_name,passport_number,profile_code,visa_status,visa_transferred_at,booking_id').order('created_at',{ascending:false}),
@@ -498,14 +498,16 @@ async function assignCandidate(pid){
 }
 async function deleteAgreement(id){
  const a=A.find(z=>z.id===id); if(!a)return;
+ if(a.active!==false){toast('يمكن أرشفة الاتفاقيات المتوقفة فقط. أوقف الاتفاقية أولاً.',false);return;}
  const used=globalAssigned(id).length;
- if(used>0){toast('لا يمكن حذف الاتفاقية لأنها مرتبطة بـ '+used+' معتمر. أخلِ الخانات أولًا.',false);return;}
- if(!confirm('هل أنت متأكد من حذف الاتفاقية '+(a.agreement_number||'')+'؟\\nسيتم حذفها نهائيًا ولا يمكن التراجع.'))return;
- const r=await db.from('travel_agreements').delete().eq('id',id);
- if(r.error){toast(r.error.message,false);return;}
+ const linked=AGP.filter(x=>x.agreement_id===id).length;
+ const label=a.agreement_number||a.hotel_name||'الاتفاقية';
+ if(!confirm('أرشفة الاتفاقية المتوقفة '+label+'؟\\nستختفي من القائمة مع الاحتفاظ بجميع ارتباطات المعتمرين وسجلات الرحلات.'))return;
+ const r=await db.from('travel_agreements').update({archived_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',id).eq('active',false).is('archived_at',null);
+ if(r.error){toast('تعذرت أرشفة الاتفاقية: '+r.error.message,false);return;}
  selectedAgreement=null;selectedSlot=null;
  document.getElementById('agreementDetail')?.remove();
- toast('تم حذف الاتفاقية بنجاح.');
+ toast('تمت أرشفة الاتفاقية وإخفاؤها. تم الحفاظ على '+used+' ارتباط معتمر و'+linked+' ارتباط رحلة.');
  await load();
 }
 async function removeAssignment(id){
