@@ -12,7 +12,7 @@
 .login{max-width:440px;margin:70px auto;padding:30px}.login h1,.panel h2{color:var(--navy)}
 label{display:block;font-weight:800;font-size:13px;margin:14px 0 6px}input,select,textarea{width:100%;border:1px solid #d6dee4;border-radius:10px;padding:12px;font:inherit}textarea{min-height:90px}
 .btn{border:0;border-radius:10px;padding:11px 16px;font-weight:800;cursor:pointer}.primary{background:var(--navy);color:#fff}.gold{background:var(--gold);color:#fff}.ghost{background:#fff;border:1px solid #ccd6dd;color:var(--navy)}.danger{background:#fff0f0;color:var(--danger);border:1px solid #efcaca}
-.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:20px}.panel{padding:22px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}.stat span{color:var(--muted);font-size:13px}.stat b{display:block;font-size:25px;color:var(--navy);margin-top:6px}
+.grid{display:block;width:100%}.grid>.panel{width:100%;min-width:0}.panel{padding:22px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}.stat span{color:var(--muted);font-size:13px}.stat b{display:block;font-size:25px;color:var(--navy);margin-top:6px}
 .toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:720px}th,td{text-align:right;padding:12px;border-bottom:1px solid var(--line);font-size:13px}th{background:#f4f7f9;color:var(--navy)}
 .tripcards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}.tripcard{border:1px solid var(--line);border-radius:15px;padding:14px;background:linear-gradient(135deg,#fff,#f7fafc)}.triphead{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.triptitle{font-weight:900;color:var(--navy);font-size:14px}.tripmeta{color:var(--muted);font-size:11px;line-height:1.8;margin-top:5px}.progress{height:8px;background:#e8edf0;border-radius:99px;overflow:hidden;margin:9px 0}.progress i{display:block;height:100%;background:var(--green);border-radius:99px}.tripfoot{display:flex;justify-content:space-between;align-items:center;font-size:11px}.mini-actions{display:flex;gap:6px;margin-top:10px}.mini-actions a,.mini-actions button{font-size:11px;padding:8px 10px}.badge{display:inline-block;padding:5px 9px;border-radius:20px;font-size:11px;font-weight:900}.published{background:#e7f6ef;color:#116342}.draft{background:#edf1f4;color:#596770}.full{background:#fff1d8;color:#8a641c}.stopped{background:#ffe8e8;color:#a03434}
 .actions{display:flex;gap:6px;flex-wrap:wrap}.msg{padding:10px;border-radius:10px;margin:12px 0;font-size:13px}.ok{background:#edf8f3;color:#116342}.err{background:#fff0f0;color:#a03434}.hidden{display:none!important}.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -202,6 +202,7 @@ label{display:block;font-weight:800;font-size:13px;margin:14px 0 6px}input,selec
 </div>
 <div class="tablewrap"><table><thead><tr><th>البرنامج</th><th>التاريخ</th><th>النوع</th><th>الباقات</th><th>المقاعد</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="programRows"></tbody></table></div>
 </section>
+</div>
 <div id="programEditorModal" class="program-editor-modal hidden" aria-hidden="true">
   <div class="program-editor-backdrop" data-close-editor></div>
   <section class="program-editor-card" role="dialog" aria-modal="true" aria-labelledby="formTitle">
@@ -236,7 +237,7 @@ label{display:block;font-weight:800;font-size:13px;margin:14px 0 6px}input,selec
     </div>
   </section>
 </div>
-</div></main>
+</main>
 
 <div id="tripModal" class="trip-modal hidden" aria-hidden="true">
   <div class="trip-modal-card">
@@ -315,9 +316,11 @@ async function showAdmin(){const u=(await db.auth.getUser()).data.user;if(!u){re
 function showLogin(text=''){document.body.classList.remove('auth-pending');$('loginView').classList.remove('hidden');$('adminView').classList.add('hidden');$('logout').classList.add('hidden');if(text)msg($('loginMsg'),text,'err')}
 $('loginBtn').onclick=async()=>{msg($('loginMsg'),'');await db.auth.signOut();const{error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)return msg($('loginMsg'),error.message,'err');showAdmin()}
 $('logout').onclick=async()=>{await db.auth.signOut();showLogin()}
-function openProgramEditor(){const m=$('programEditorModal');m.classList.remove('hidden');m.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';setTimeout(()=>$('title')?.focus(),80)}
-function closeProgramEditor(){const m=$('programEditorModal');m.classList.add('hidden');m.setAttribute('aria-hidden','true');document.body.style.overflow=''}
-$('newBtn').onclick=()=>{resetForm();$('formTitle').textContent='إضافة برنامج جديد';openProgramEditor()};
+function openProgramEditor(){const m=$('programEditorModal');if(!m){console.error('نافذة إضافة البرنامج غير موجودة');return}resetForm();$('formTitle').textContent='إضافة برنامج جديد';m.classList.remove('hidden');m.setAttribute('aria-hidden','false');m.style.display='flex';document.body.style.overflow='hidden';setTimeout(()=>$('title')?.focus(),120)}
+window.openProgramEditor=openProgramEditor;
+function closeProgramEditor(){const m=$('programEditorModal');if(!m)return;m.classList.add('hidden');m.setAttribute('aria-hidden','true');m.style.display='';document.body.style.overflow=''}
+const newProgramButton=$('newBtn');
+if(newProgramButton){newProgramButton.type='button';newProgramButton.addEventListener('click',function(e){e.preventDefault();openProgramEditor()});}
 $('resetBtn').onclick=()=>{resetForm();closeProgramEditor()};
 $('closeProgramEditor').onclick=closeProgramEditor;
 $('programEditorModal').addEventListener('click',e=>{if(e.target.hasAttribute('data-close-editor'))closeProgramEditor()});
