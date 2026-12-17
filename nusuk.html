@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>رفع الجوازات إلى نسك | قوافل الحرمين</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null;this.src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js";></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <style>
 :root{--navy:#182B3F;--blue:#29465F;--gold:#C9A16B;--bg:#F4F5F6;--card:#fff;--line:#e3e9ee;--text:#253746;--muted:#718390;--green:#18734e;--red:#a43b3b;--shadow:0 5px 22px rgba(11,53,86,.07)}
 *{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text)}button,input,select{font:inherit}.hide{display:none!important}
@@ -115,7 +116,7 @@ function render(){
      if(st==='uploaded'||st==='prepared')action+='<button class="btn gray" onclick="event.stopPropagation();resetById(&quot;'+p.id+'&quot;)">↺ إعادة للحالة غير مجهز</button>';
      return '<tr><td class="name"><b>'+esc(p.full_name||'—')+'</b><small>'+esc(p.profile_code||'—')+'</small></td><td>'+esc(p.passport_number||'—')+'</td><td>'+esc(pr?.title||'—')+'</td><td>'+badge+'</td><td>'+esc(last)+'</td><td><div class="actions">'+action+'</div></td></tr>';
    }).join('');
-   return '<details class="hotel-group"><summary class="hotel-head hotel-summary"><div class="hotel-title"><span style="font-size:21px">🏨</span><div><b>'+esc(hotel)+'</b><div style="font-size:10px;color:var(--muted);margin-top:3px">مجموعة واحدة لكل فندق مكة — مهما اختلفت الباقة</div></div></div><div class="hotel-meta"><span class="badge pending">غير مرفوع: '+pending+'</span><span class="badge prepared">مجهز: '+prepared+'</span><span class="badge uploaded">مرفوع: '+uploaded+'</span><span class="folder-status" data-hotel-folder="'+esc(hotel)+'">📁 لم يُحدد مجلد</span><button type="button" class="btn primary" onclick="event.preventDefault();event.stopPropagation();pickHotelFolder('+hjson+')">📁 تحديد مجلد</button>'+(ready?'<button type="button" class="btn green" onclick="event.preventDefault();event.stopPropagation();prepareGroupByHotel('+hjson+')">🟢 تجهيز جوازات المجموعة ('+ready+')</button>':'')+'</div></summary><div class="hotel-body"><div class="table"><table><thead><tr><th>المعتمر</th><th>رقم الجواز</th><th>البرنامج</th><th>حالة نسك</th><th>آخر تجهيز</th><th>إجراء</th></tr></thead><tbody>'+rows+'</tbody></table></div></div></details>';
+   return '<details class="hotel-group"><summary class="hotel-head hotel-summary"><div class="hotel-title"><span style="font-size:21px">🏨</span><div><b>'+esc(hotel)+'</b><div style="font-size:10px;color:var(--muted);margin-top:3px">مجموعة واحدة لكل فندق مكة — مهما اختلفت الباقة</div></div></div><div class="hotel-meta"><span class="badge pending">غير مرفوع: '+pending+'</span><span class="badge prepared">مجهز: '+prepared+'</span><span class="badge uploaded">مرفوع: '+uploaded+'</span><span class="folder-status" data-hotel-folder="'+esc(hotel)+'">📁 لم يُحدد مجلد</span><button type="button" class="btn primary" onclick="event.preventDefault();event.stopPropagation();pickHotelFolder('+hjson+')">📁 تحديد مجلد</button>'+(ready?'<button type="button" class="btn green" onclick="event.preventDefault();event.stopPropagation();prepareGroupByHotel('+hjson+')">⬇️ تنزيل ملفات المجموعة ZIP ('+ready+')</button>':'')+'</div></summary><div class="hotel-body"><div class="table"><table><thead><tr><th>المعتمر</th><th>رقم الجواز</th><th>البرنامج</th><th>حالة نسك</th><th>آخر تجهيز</th><th>إجراء</th></tr></thead><tbody>'+rows+'</tbody></table></div></div></details>';
  }).join('')||'<div class="empty">لا توجد نتائج ضمن الفلتر الحالي.</div>';
  updateAllHotelFolderStatuses();
 }
@@ -134,32 +135,43 @@ async function saveGroupImage(path,fileName,hotel,kind){
  return {name:finalName,size:ready.size,saved};
 }
 window.prepareGroupByHotel=async hotel=>{
- const popup=window.open('https://masar.nusuk.sa/','_blank');
- if(!popup)showToast('إذا لم تفتح نسك، اسمح بالنوافذ المنبثقة لهذا الموقع في المتصفح.');
- const folder=await getHotelFolder(hotel);
- if(!folder||!(await ensureFolderPermission(folder))){const chosen=await pickHotelFolder(hotel);if(!chosen){if(popup)try{popup.close()}catch(e){}return;}}
- const items=selectedTripPilgrims().filter(p=>getMakkahHotel(p)===normalizeHotelName(hotel)&&(p.passport_image_path||p.photo_path)&&(p.nusuk_passport_status||'pending')!=='uploaded');
- if(!items.length){showToast('لا توجد صور جوازات أو صور شخصية تحتاج تجهيز في مجموعة '+hotel+'.');return;}
- if(!confirm('سيتم حفظ جواز المعتمر ثم صورته الشخصية بالاسم نفسه داخل مجلد مجموعة فندق '+hotel+'، وعدد المعتمرين '+items.length+'. هل تريد المتابعة؟'))return;
- let done=0,failed=0;
- for(let i=0;i<items.length;i++){
-  const p=items[i];
-  const safeName=String(p.full_name||'معتمر').replace(/[^\u0600-\u06FF\w\s-]/g,' ').trim().replace(/\s+/g,'_').slice(0,60)||'معتمر';
-  const safePass=String(p.passport_number||'بدون_رقم').replace(/[^A-Za-z0-9_-]/g,'').slice(0,30)||'بدون_رقم';
-  showToast('جاري تجهيز '+(i+1)+' من '+items.length+' — '+(p.full_name||'المعتمر'));
-  try{
-   if(p.passport_image_path)await saveGroupImage(p.passport_image_path,safeName+'_جواز_'+safePass,hotel,'صورة الجواز');
-   if(p.photo_path)await saveGroupImage(p.photo_path,safeName+'_صورة_شخصية',hotel,'الصورة الشخصية');
-   if(p.passport_image_path){
-    const upd=await db.from('pilgrims').update({nusuk_passport_status:'prepared',nusuk_passport_prepared_at:new Date().toISOString()}).eq('id',p.id);
-    if(upd.error)throw upd.error;
-   }
-   try{await db.rpc('log_audit_event',{p_action:'prepare_nusuk_group_files',p_entity_type:'pilgrim',p_entity_id:p.id,p_entity_label:p.full_name,p_details:{makkah_hotel:hotel,passport_saved:!!p.passport_image_path,personal_photo_saved:!!p.photo_path},p_page:'nusuk.html'})}catch(e){}
-   done++;
-  }catch(e){failed++;showToast('تعذر تجهيز ملفات '+(p.full_name||'المعتمر')+': '+(e?.message||e));}
+ if(typeof JSZip==='undefined'){showToast('تعذر تحميل أداة ضغط الملفات. حدّث الصفحة وحاول مرة أخرى.');return;}
+ const items=selectedTripPilgrims().filter(p=>getMakkahHotel(p)===normalizeHotelName(hotel)&&(p.passport_image_path||p.photo_path));
+ if(!items.length){showToast('لا توجد جوازات أو صور شخصية في مجموعة '+hotel+'.');return;}
+ if(!confirm('سيتم تنزيل ملف ZIP واحد لمجموعة '+hotel+' يحتوي مجلداً مستقلاً لكل معتمر، وداخله الجواز والصورة الشخصية إن توفرا. العدد: '+items.length+' معتمر. هل تريد المتابعة؟'))return;
+ const zip=new JSZip();
+ const root=zip.folder(String(hotel||'المجموعة').replace(/[\\/:*?"<>|]/g,'_'));
+ let done=0,failed=0,files=0;
+ const safePart=v=>String(v||'معتمر').replace(/[\\/:*?"<>|]/g,' ').replace(/[^\u0600-\u06FF\w\s-]/g,' ').trim().replace(/\s+/g,'_').slice(0,70)||'معتمر';
+ const getExt=blob=>{const t=String(blob.type||'').toLowerCase();return t.includes('png')?'png':t.includes('webp')?'webp':t.includes('gif')?'gif':t.includes('jpeg')||t.includes('jpg')?'jpg':'jpg'};
+ async function addImage(path,folder,fileBase,kind){
+  const signed=await photoUrl(path);
+  if(!signed)throw Error('تعذر الوصول إلى '+kind);
+  const resp=await fetch(signed);
+  if(!resp.ok)throw Error('تعذر تحميل '+kind);
+  const blob=await resp.blob();
+  if(!String(blob.type||'').toLowerCase().startsWith('image/'))throw Error(kind+' ليس ملف صورة صالحاً');
+  folder.file(fileBase+'.'+getExt(blob),blob);
+  files++;
  }
- showToast('اكتمل تجهيز المجموعة: '+done+' معتمر، وتعذر تجهيز '+failed+'. تم حفظ الجواز ثم الصورة الشخصية باسم المعتمر نفسه.');
- await load();
+ for(let i=0;i<items.length;i++){
+  const p=items[i],personName=safePart(p.full_name),passNo=safePart(p.passport_number||'');
+  const personFolder=root.folder((String(i+1).padStart(3,'0')+'_')+personName);
+  let personFailed=false;
+  showToast('جاري جمع ملفات '+(i+1)+' من '+items.length+' — '+(p.full_name||'المعتمر'));
+  if(p.passport_image_path){try{await addImage(p.passport_image_path,personFolder,'الجواز'+(passNo?'_'+passNo:''),'صورة الجواز')}catch(e){personFailed=true;personFolder.file('ملاحظة.txt','تعذر تنزيل صورة الجواز: '+(e?.message||e));}}
+  if(p.photo_path){try{await addImage(p.photo_path,personFolder,'الصورة_الشخصية','الصورة الشخصية')}catch(e){personFailed=true;personFolder.file('ملاحظة_الصورة_الشخصية.txt','تعذر تنزيل الصورة الشخصية: '+(e?.message||e));}}
+  if(personFailed)failed++;else done++;
+ }
+ if(!files){showToast('لم نتمكن من تنزيل أي صورة. تحقق من صور المعتمرين ثم حاول مجدداً.');return;}
+ try{
+  const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:5}},meta=>showToast('جاري ضغط المجموعة… '+Math.round(meta.percent)+'%'));
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='قوافل_الحرمين_'+safePart(hotel)+'_ملفات_المعتمرين.zip';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),120000);
+  try{await db.rpc('log_audit_event',{p_action:'download_nusuk_group_zip',p_entity_type:'program_group',p_entity_id:$('tripSelect').value,p_entity_label:hotel,p_details:{pilgrims:items.length,files,successful:done,with_errors:failed},p_page:'nusuk.html'})}catch(e){}
+  showToast('تم تنزيل ملف المجموعة بنجاح: '+files+' صورة داخل ZIP واحد. المعتمرون دون أخطاء: '+done+'، وبملفات ناقصة: '+failed+'.');
+ }catch(e){showToast('تعذر إنشاء الملف المضغوط: '+(e?.message||e));}
 };
 window.markById=id=>{const p=P.find(x=>x.id===id);if(p)markUploaded(p)};
 $('search').oninput=render;$('filter').onchange=render;$('refresh').onclick=load;$('logout').onclick=async()=>{await db.auth.signOut();location.reload()};
