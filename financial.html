@@ -560,7 +560,7 @@ const ACCOUNTING_START_DATE='2026-12-01';
 let TX=[],BOOK=[],PAY=[],PROGS=[],FIN_TX_PROGRAMS=[],COMPLETED_PENDING=[];
 let ALL_TX=[],ALL_BOOK=[],ALL_PAY=[],ALL_FIN_TX_PROGRAMS=[],ALL_WALLET_TX=[];
 let ACCOUNTING_PROGS=[],ACCOUNTING_PROGRAM_IDS=new Set(),LEGACY_ACCOUNTING_VIEW=false,LEGACY_GENERAL_ARCHIVE=false;
-function isNewAccountingProgram(p){return !!p?.departure_date&&String(p.departure_date).slice(0,10)>=ACCOUNTING_START_DATE;}
+function isNewAccountingProgram(p){return !!p?.departure_date&&String(p.departure_date).slice(0,10)>=ACCOUNTING_START_DATE&&['published','full'].includes(String(p.status||'').toLowerCase());}
 function applyAccountingScope(){
  const focus=PROGS.find(p=>p.id===FOCUS_PROGRAM_ID);
  LEGACY_GENERAL_ARCHIVE=new URLSearchParams(location.search).get('archive')==='unassigned';
