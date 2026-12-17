@@ -120,13 +120,46 @@ function render(){
  updateAllHotelFolderStatuses();
 }
 window.prepareById=(id,hotel)=>{const p=P.find(x=>x.id===id);if(p)prepare(p,hotel||getMakkahHotel(p))};
+async function saveGroupImage(path,fileName,hotel,kind){
+ const signed=await photoUrl(path);
+ if(!signed)throw Error('تعذر الوصول إلى '+kind+' للملف '+fileName);
+ const resp=await fetch(signed);
+ if(!resp.ok)throw Error('تعذر تحميل '+kind+' للملف '+fileName);
+ const blob=await resp.blob();
+ if(!String(blob.type||'').toLowerCase().startsWith('image/'))throw Error(kind+' ليس ملف صورة صالحاً: '+fileName);
+ const ready=await makeNusukPassport(blob);
+ const ext=ready.type==='image/png'?'png':'jpg';
+ const finalName=fileName+'.'+ext;
+ const saved=await saveReadyFile(ready,finalName,hotel);
+ return {name:finalName,size:ready.size,saved};
+}
 window.prepareGroupByHotel=async hotel=>{
+ const popup=window.open('https://masar.nusuk.sa/','_blank');
+ if(!popup)showToast('إذا لم تفتح نسك، اسمح بالنوافذ المنبثقة لهذا الموقع في المتصفح.');
  const folder=await getHotelFolder(hotel);
- if(!folder||!(await ensureFolderPermission(folder))){const chosen=await pickHotelFolder(hotel);if(!chosen)return;}
- const items=selectedTripPilgrims().filter(p=>getMakkahHotel(p)===normalizeHotelName(hotel)&&p.passport_image_path&&(p.nusuk_passport_status||'pending')!=='uploaded');
- if(!items.length){showToast('لا توجد جوازات تحتاج تجهيز في مجموعة '+hotel+'.');return;}
- if(!confirm('سيتم تجهيز جوازات مجموعة فندق '+hotel+' وعددها '+items.length+'، وسيتم حفظها في مجلد هذه المجموعة وفتح نسك. هل تريد المتابعة؟'))return;
- for(let i=0;i<items.length;i++){showToast('جاري تجهيز '+(i+1)+' من '+items.length+' — '+(items[i].full_name||'المعتمر'));await prepare(items[i],hotel);}
+ if(!folder||!(await ensureFolderPermission(folder))){const chosen=await pickHotelFolder(hotel);if(!chosen){if(popup)try{popup.close()}catch(e){}return;}}
+ const items=selectedTripPilgrims().filter(p=>getMakkahHotel(p)===normalizeHotelName(hotel)&&(p.passport_image_path||p.photo_path)&&(p.nusuk_passport_status||'pending')!=='uploaded');
+ if(!items.length){showToast('لا توجد صور جوازات أو صور شخصية تحتاج تجهيز في مجموعة '+hotel+'.');return;}
+ if(!confirm('سيتم حفظ جواز المعتمر ثم صورته الشخصية بالاسم نفسه داخل مجلد مجموعة فندق '+hotel+'، وعدد المعتمرين '+items.length+'. هل تريد المتابعة؟'))return;
+ let done=0,failed=0;
+ for(let i=0;i<items.length;i++){
+  const p=items[i];
+  const safeName=String(p.full_name||'معتمر').replace(/[^\u0600-\u06FF\w\s-]/g,' ').trim().replace(/\s+/g,'_').slice(0,60)||'معتمر';
+  const safePass=String(p.passport_number||'بدون_رقم').replace(/[^A-Za-z0-9_-]/g,'').slice(0,30)||'بدون_رقم';
+  showToast('جاري تجهيز '+(i+1)+' من '+items.length+' — '+(p.full_name||'المعتمر'));
+  try{
+   if(p.passport_image_path)await saveGroupImage(p.passport_image_path,safeName+'_جواز_'+safePass,hotel,'صورة الجواز');
+   if(p.photo_path)await saveGroupImage(p.photo_path,safeName+'_صورة_شخصية',hotel,'الصورة الشخصية');
+   if(p.passport_image_path){
+    const upd=await db.from('pilgrims').update({nusuk_passport_status:'prepared',nusuk_passport_prepared_at:new Date().toISOString()}).eq('id',p.id);
+    if(upd.error)throw upd.error;
+   }
+   try{await db.rpc('log_audit_event',{p_action:'prepare_nusuk_group_files',p_entity_type:'pilgrim',p_entity_id:p.id,p_entity_label:p.full_name,p_details:{makkah_hotel:hotel,passport_saved:!!p.passport_image_path,personal_photo_saved:!!p.photo_path},p_page:'nusuk.html'})}catch(e){}
+   done++;
+  }catch(e){failed++;showToast('تعذر تجهيز ملفات '+(p.full_name||'المعتمر')+': '+(e?.message||e));}
+ }
+ showToast('اكتمل تجهيز المجموعة: '+done+' معتمر، وتعذر تجهيز '+failed+'. تم حفظ الجواز ثم الصورة الشخصية باسم المعتمر نفسه.');
+ await load();
 };
 window.markById=id=>{const p=P.find(x=>x.id===id);if(p)markUploaded(p)};
 $('search').oninput=render;$('filter').onchange=render;$('refresh').onclick=load;$('logout').onclick=async()=>{await db.auth.signOut();location.reload()};
