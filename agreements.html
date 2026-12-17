@@ -356,6 +356,9 @@ function buildAgreementMessage(){
  if(md&&mk)pilgrimIds=[...mdIds].filter(id=>mkIds.has(id));
  else pilgrimIds=[...(md?mdIds:mkIds)];
  const date=v=>v?new Date(v+'T00:00:00').toLocaleDateString('en-GB'):'';
+ const trips=(PROGRAMS||[]).filter(p=>selectedPrograms.has(p.id));
+ const transport=p=>['جو','air'].includes(String(p.travel_type||'').toLowerCase())?'طيران':(['بر','ground'].includes(String(p.travel_type||'').toLowerCase())?'بر':'');
+ const tripLine=field=>[...new Set(trips.map(p=>[date(p[field]),transport(p)].filter(Boolean).join(' — ')).filter(Boolean))].join('، ');
  return `رقم المجموعة: ${$('agreementGroupNumber')?.value?.trim()||''}
 
 عدد المعتمرين: ${pilgrimIds.length}
@@ -372,11 +375,11 @@ function buildAgreementMessage(){
 تاريخ الخروج: ${date(md?.check_out)}
 رقم الاتفاقية: ${md?.agreement_number||''}
 
-تاريخ الوصول مع رقم الرحلة:
-التاريخ: 
+تاريخ الوصول ونوع الرحلة:
+التاريخ: ${tripLine('departure_date')}
 
-تاريخ المغادرة مع رقم الرحلة:
-التاريخ: 
+تاريخ المغادرة ونوع الرحلة:
+التاريخ: ${tripLine('return_date')}
 `;
 }
 function openAgreementMessage(){
