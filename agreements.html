@@ -532,7 +532,7 @@ function openAgreement(id){
  const a=A.find(x=>x.id===id);if(!a)return;selectedAgreement=id;
  const batch=visaTransferCandidates(a.id);
  const box=document.createElement('div');box.className='card';box.id='agreementDetail';
- box.innerHTML=`<div class="detail"><div class="toolbar" style="justify-content:space-between"><div><b style="color:var(--n);font-size:15px">${kindLabel(a.agreement_kind)} — ${esc(a.agreement_number)}</b><div style="font-size:10px;color:var(--muted);margin-top:4px">${cityLabel(a.city)} ${a.hotel_name?'— '+esc(a.hotel_name):''}</div></div><div class="toolbar"><button class="btn orange" onclick="transferAgreementBatch('${a.id}')" ${batch.eligible.length?'':'disabled'}>ترحيل جماعي إلى الفيزا (${batch.eligible.length})</button><button class="btn gray" onclick="document.getElementById('agreementDetail')?.remove()">إغلاق</button></div></div><div class="notice" style="margin-top:10px">السعة: <b>${a.capacity}</b> | المستخدم إجمالاً: <b>${globalAssigned(a.id).length}</b> | مستخدم في هذه الرحلة: <b>${assigned(a.id,selectedProgram).length}</b> | المتبقي إجمالاً: <b>${remaining(a)}</b>. الترحيل الجماعي يشمل المعتمرين غير المرحّلين الذين اكتمل ربط اتفاقيتي مكة والمدينة لديهم. ${batch.skipped?'غير المؤهلين حالياً: <b>'+batch.skipped+'</b>.':''}</div><div class="slots">${slotHtml(a)}</div></div>`;
+ box.innerHTML=`<div class="detail"><div class="toolbar" style="justify-content:space-between"><div><b style="color:var(--n);font-size:15px">${kindLabel(a.agreement_kind)} — ${esc(a.agreement_number)}</b><div style="font-size:10px;color:var(--muted);margin-top:4px">${cityLabel(a.city)} ${a.hotel_name?'— '+esc(a.hotel_name):''}</div></div><div class="toolbar"><button class="btn orange" onclick="transferAgreementBatch('${a.id}')" ${batch.eligible.length?'':'disabled'}>ترحيل جماعي إلى الفيزا (${batch.eligible.length})</button><button class="btn gray" onclick="document.getElementById('agreementDetail')?.remove()">إغلاق</button></div></div><div class="notice" style="margin-top:10px">السعة: <b>${a.capacity}</b> | المستخدم إجمالاً: <b>${globalAssigned(a.id).length}</b> | مستخدم في هذه الرحلة: <b>${assigned(a.id,selectedProgram).length}</b> | المتبقي إجمالاً: <b>${remaining(a)}</b>. الترحيل الجماعي يشمل المعتمرين غير المرحّلين الذين اكتمل ربط اتفاقيتي مكة والمدينة لديهم. ${batch.skipped?'غير المؤهلين حالياً: <b>'+batch.skipped+'</b>.':''}</div><div class="slots">${slotHtml(a)}</div><div class="detail" style="margin-top:12px"><b>إضافة إشغال غير معتمر</b><div class="notice" style="margin:7px 0">لإضافة مشرف أو معتمر خارجي إلى هذه الاتفاقية، سيحجز النظام له خانة سرير ويخصمها من المتاح، دون إضافته إلى قائمة المعتمرين أو الفيزا.</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px"><label>نوع الإشغال<select id="occupantType" style="width:100%;padding:9px"><option value="supervisor">مشرف</option><option value="external">معتمر خارجي</option></select></label><label>الاسم<input id="occupantName" type="text" placeholder="الاسم الكامل" style="width:100%;padding:9px"></label><label>رقم الهاتف<input id="occupantPhone" type="text" placeholder="اختياري" style="width:100%;padding:9px"></label></div><label style="display:block;margin-top:8px">ملاحظات<input id="occupantNotes" type="text" placeholder="ملاحظات اختيارية" style="width:100%;padding:9px"></label><button class="btn green" style="margin-top:9px" onclick="addAgreementOccupant('${a.id}')">+ حجز سرير لهذا الشخص</button></div></div>`;
  const main=document.querySelector('.wrap');main.insertBefore(box,main.children[3]||null);
  box.scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -584,8 +584,11 @@ function slotHtml(a){
    const transferred=x.status==='transferred';
    const otherTrip=!!selectedProgram&&x.program_id!==selectedProgram;
    const op=PROGRAMS.find(z=>z.id===x.program_id);
-   if(otherTrip)return `<div class="slot" style="background:#F4F5F6"><b>الخانة ${n}</b><div style="margin-top:5px"><b>${esc(p?.full_name||'معتمر')}</b><small>${esc(p?.passport_number||p?.profile_code||'—')}</small></div><small>🔒 مستخدمة في رحلة أخرى: ${esc(op?programLabel(op):'رحلة سابقة')}</small></div>`;
-   return `<div class="slot"><b>الخانة ${n}</b><div style="margin-top:5px"><b>${esc(p?.full_name||'معتمر')}</b><small>${esc(p?.passport_number||p?.profile_code||'—')}</small></div><small>${transferred?'🔵 تم الترحيل إلى الفيزا':'🟡 محجوز ولم يُرحّل'}</small><div class="slot-actions">${!transferred?`<button class="btn orange" onclick="transferOne('${x.id}')">ترحيل إلى الفيزا</button><button class="btn red" onclick="removeAssignment('${x.id}')">إخلاء</button>`:''}</div></div>`;
+   const isPilgrim=(x.occupant_type||'pilgrim')==='pilgrim';
+   const occupantName=isPilgrim?(p?.full_name||'معتمر'):(x.occupant_name||'—');
+   const occupantKind=isPilgrim?'معتمر':x.occupant_type==='supervisor'?'مشرف':'معتمر خارجي';
+   if(otherTrip)return `<div class="slot" style="background:#F4F5F6"><b>الخانة ${n}</b><div style="margin-top:5px"><b>${esc(occupantName)}</b><small>${esc(isPilgrim?(p?.passport_number||p?.profile_code||'معتمر'):occupantKind)}</small></div><small>🔒 مستخدمة في رحلة أخرى: ${esc(op?programLabel(op):'رحلة سابقة')}</small></div>`;
+   return `<div class="slot"><b>الخانة ${n}</b><div style="margin-top:5px"><b>${esc(occupantName)}</b><small>${esc(isPilgrim?(p?.passport_number||p?.profile_code||'معتمر'):occupantKind)}</small></div><small>${isPilgrim?(transferred?'🔵 تم الترحيل إلى الفيزا':'🟡 معتمر محجوز'): '🟣 إشغال '+esc(occupantKind)}</small><div class="slot-actions">${!transferred?` ${isPilgrim?`<button class="btn orange" onclick="transferOne('${x.id}')">ترحيل إلى الفيزا</button>`:''}<button class="btn red" onclick="removeAssignment('${x.id}')">إخلاء</button>`:''}</div></div>`;
  }).join('');
 }
 function chooseCandidate(aid,slot){
@@ -600,6 +603,25 @@ function renderCandidates(){
  const already=new Set(AS.filter(x=>x.agreement_id===selectedAgreement&&x.program_id===selectedProgram).map(x=>x.pilgrim_id));
  const list=P.filter(p=>!p.visa_transferred_at&&p.program_id===selectedProgram&&!already.has(p.id)&&(!q||[p.full_name,p.passport_number,p.profile_code].join(' ').toLowerCase().includes(q)));
  $('candidateList').innerHTML=list.map(p=>`<div class="candidate-item"><div><b>${esc(p.full_name)}</b><small>${esc(p.passport_number||'—')} · ${esc(p.profile_code||'—')} · حالة الفيزا: ${esc(p.visa_status||'pending')}</small></div><button class="btn green" onclick="assignCandidate('${p.id}')">اختيار</button></div>`).join('')||'<div style="text-align:center;color:var(--muted);padding:20px">لا يوجد معتمرون غير مرحّلين متاحون لهذه الخانة.</div>';
+}
+async function addAgreementOccupant(agreementId){
+ const a=A.find(x=>x.id===agreementId);if(!a)return;
+ const programId=getSelectedAgreementProgramId();
+ if(!programId){toast('اختر الرحلة أولاً من محدد الرحلة أعلى الصفحة.',false);return;}
+ if(remaining(a)<=0){toast('لا توجد أسرة متبقية في هذه الاتفاقية.',false);return;}
+ const type=$('occupantType')?.value||'supervisor';
+ const name=($('occupantName')?.value||'').trim();
+ const phone=($('occupantPhone')?.value||'').trim();
+ const notes=($('occupantNotes')?.value||'').trim();
+ if(!name){toast('اكتب اسم الشخص أولاً.',false);$('occupantName')?.focus();return;}
+ const used=new Set(globalAssigned(a.id).map(x=>Number(x.slot_number)));
+ let slot=1;while(used.has(slot))slot++;
+ if(slot>(Number(a.capacity)||0)){toast('لا توجد خانة سرير متاحة.',false);return;}
+ const btn=document.querySelector('#agreementDetail button[onclick^="addAgreementOccupant"]');
+ if(btn){btn.disabled=true;btn.textContent='جارٍ حجز السرير...';}
+ const r=await db.from('travel_agreement_assignments').insert({agreement_id:a.id,pilgrim_id:null,occupant_type:type,occupant_name:name,occupant_phone:phone||null,occupant_notes:notes||null,program_id:programId,slot_number:slot,travel_type:agreementTravelType(programId),status:'reserved'});
+ if(r.error){toast('تعذر حجز السرير: '+r.error.message,false);if(btn){btn.disabled=false;btn.textContent='+ حجز سرير لهذا الشخص';}return;}
+ await load();document.getElementById('agreementDetail')?.remove();openAgreement(a.id);toast('تم حجز سرير لـ '+name+' واحتسابه من سعة الاتفاقية ✅');
 }
 async function assignCandidate(pid){
  selectedProgram=getSelectedProgramId();
