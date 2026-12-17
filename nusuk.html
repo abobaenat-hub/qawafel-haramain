@@ -76,8 +76,8 @@ function getRawMakkahHotel(p){
 }
 function getMakkahHotel(p){return normalizeHotelName(getRawMakkahHotel(p))}
 function groupActionButton(hotel,items){
- const ready=items.filter(p=>p.passport_image_path&&(p.nusuk_passport_status||'pending')!=='uploaded').length;
- return ready?'<button class="btn green" onclick="prepareGroupByHotel('+JSON.stringify(hotel).replace(/"/g,'&quot;')+')">🟢 تجهيز جوازات المجموعة ('+ready+')</button>':'';
+ const ready=items.filter(p=>(p.passport_image_path||p.photo_path)&&(p.nusuk_passport_status||'pending')!=='uploaded').length;
+ return ready?'<button class="btn green" onclick="prepareGroupByHotel('+JSON.stringify(hotel).replace(/"/g,'&quot;')+')">🟢 تجهيز ملفات المجموعة ('+ready+')</button>':'';
 }
 function render(){
  const q=($('search').value||'').trim().toLowerCase(),f=$('filter').value;
