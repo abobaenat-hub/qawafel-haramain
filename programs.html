@@ -198,9 +198,9 @@ label{display:block;font-weight:800;font-size:13px;margin:14px 0 6px}input,selec
 <div id="tripCards" class="tripcards"></div>
 <div id="completedTripsSection" class="hidden" style="margin-top:20px;padding-top:18px;border-top:2px solid #e8d7aa">
   <div class="toolbar"><div><h2 style="margin:0 0 4px;color:#8a641c">الرحلات المكتملة</h2><small>رحلات انتهى سفرها وتبقى هنا للمراجعة والرجوع إلى بياناتها المالية والمعتمرين.</small></div><span class="badge full">مكتملة</span></div>
-  <div class="tablewrap"><table><thead><tr><th>الرحلة</th><th>التاريخ</th><th>النوع</th><th>الباقات</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="completedProgramRows"></tbody></table></div>
+  <div class="tablewrap"><table><thead><tr><th>الرحلة</th><th>التاريخ</th><th>النوع</th><th>الباقات</th><th>عدد المعتمرين</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="completedProgramRows"></tbody></table></div>
 </div>
-<div class="tablewrap"><table><thead><tr><th>البرنامج</th><th>التاريخ</th><th>النوع</th><th>الباقات</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="programRows"></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>البرنامج</th><th>التاريخ</th><th>النوع</th><th>الباقات</th><th>عدد المعتمرين</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="programRows"></tbody></table></div>
 </section>
 </div>
 <div id="programEditorModal" class="program-editor-modal hidden" aria-hidden="true">
@@ -510,31 +510,42 @@ async function loadTeamLists(){
 async function loadPrograms(){
  try{
   await loadTeamLists();
-  const [{data,error},{data:bookings}] = await Promise.all([
+  const [{data,error},{data:bookings,error:bookingsError},{data:pilgrimRows,error:pilgrimsError}] = await Promise.all([
    db.from('programs').select('*').order('departure_date',{ascending:true}),
-   db.from('bookings').select('id,program_id,status')
+   db.from('bookings').select('id,program_id,status'),
+   db.from('pilgrims').select('id,booking_id')
   ]);
   if(error){msg($('listMsg'),error.message,'err');return false;}
+  if(bookingsError) throw bookingsError;
+  if(pilgrimsError) throw pilgrimsError;
  const B=bookings||[];
+ const activeBookingIds=new Set(B.filter(x=>x.status!=='cancelled').map(x=>x.id));
+ const pilgrimCountsByProgram=new Map();
+ (pilgrimRows||[]).forEach(x=>{
+   const booking=B.find(b=>b.id===x.booking_id);
+   if(!booking||!activeBookingIds.has(booking.id))return;
+   pilgrimCountsByProgram.set(booking.program_id,(pilgrimCountsByProgram.get(booking.program_id)||0)+1);
+ });
+ const pilgrimCount=p=>pilgrimCountsByProgram.get(p.id)||0;
  window.__programs=data;
  function render(){
    const q=($('tripSearch')?.value||'').trim().toLowerCase(), f=$('tripFilter')?.value||'published';
    const matches=p=>{const hay=[p.title,p.travel_type].join(' ').toLowerCase();return !q||hay.includes(q);};
    const rows=data.filter(p=>p.status!=='full'&&(f==='all'||p.status===f)&&matches(p));
    const completedRows=data.filter(p=>p.status==='full'&&matches(p));
-   $('programRows').innerHTML=rows.map(p=>`<tr><td><b>${esc(p.title)}</b></td><td>${p.departure_date||'—'}</td><td>${esc(p.travel_type==='جو'?'طيران':p.travel_type||'—')}</td><td><b>متعددة</b><br><small>الأسعار والفنادق داخل الباقات</small></td><td><span class="badge ${p.status}">${statusName(p.status)}</span></td><td><div class="actions">${(p.status==='archived'||p.status==='full')?'<button class="btn primary" type="button" onclick="openFullTripManagement(\''+p.id+'\')">⚙️ المعتمرون</button>':''}<button class="btn ghost" onclick='fill(${JSON.stringify(p)})'>تعديل</button><button class="btn danger" onclick="removeProgram('${p.id}')">حذف</button></div></td></tr>`).join('')||'<tr><td colspan="7" class="empty">لا توجد رحلات مطابقة.</td></tr>';
+   $('programRows').innerHTML=rows.map(p=>`<tr><td><b>${esc(p.title)}</b></td><td>${p.departure_date||'—'}</td><td>${esc(p.travel_type==='جو'?'طيران':p.travel_type||'—')}</td><td><b>متعددة</b><br><small>الأسعار والفنادق داخل الباقات</small></td><td><b>${pilgrimCount(p)} معتمر</b></td><td><span class="badge ${p.status}">${statusName(p.status)}</span></td><td><div class="actions">${(p.status==='archived'||p.status==='full')?'<button class="btn primary" type="button" onclick="openFullTripManagement(\''+p.id+'\')">⚙️ المعتمرون</button>':''}<button class="btn ghost" onclick='fill(${JSON.stringify(p)})'>تعديل</button><button class="btn danger" onclick="removeProgram('${p.id}')">حذف</button></div></td></tr>`).join('')||'<tr><td colspan="7" class="empty">لا توجد رحلات مطابقة.</td></tr>';
    const completedSection=$('completedTripsSection');
    if(completedSection){
      const showCompleted=(f==='full')&&completedRows.length>0;
      completedSection.classList.toggle('hidden',!showCompleted);
-     $('completedProgramRows').innerHTML=completedRows.map(p=>`<tr><td><b>${esc(p.title)}</b></td><td>${p.departure_date||'—'}</td><td>${esc(p.travel_type==='جو'?'طيران':p.travel_type||'—')}</td><td><b>متعددة</b><br><small>الأسعار والفنادق داخل الباقات</small></td><td><span class="badge full">${statusName(p.status)}</span></td><td><div class="actions">
+     $('completedProgramRows').innerHTML=completedRows.map(p=>`<tr><td><b>${esc(p.title)}</b></td><td>${p.departure_date||'—'}</td><td>${esc(p.travel_type==='جو'?'طيران':p.travel_type||'—')}</td><td><b>متعددة</b><br><small>الأسعار والفنادق داخل الباقات</small></td><td><b>${pilgrimCount(p)} معتمر</b></td><td><span class="badge full">${statusName(p.status)}</span></td><td><div class="actions">
 <button class="btn primary" type="button" data-action="trip-manage" data-trip-id="${p.id}">⚙️ إدارة الرحلة</button>
 <button class="btn gold" type="button" data-action="trip-expenses" data-trip-id="${p.id}">💰 المصروفات</button>
 <button class="btn ghost" type="button" data-action="trip-edit" data-trip-id="${p.id}">تعديل</button>
 <button class="btn danger" type="button" data-action="trip-delete" data-trip-id="${p.id}">حذف</button>
 </div></td></tr>`).join('')||'<tr><td colspan="7" class="empty">لا توجد رحلات مكتملة.</td></tr>';
    }
-   $('tripCards').innerHTML=rows.slice(0,6).map(p=>{const booked=B.filter(x=>x.program_id===p.id&&x.status!=='cancelled').length;const cap=Number(p.seats_total||0);const used=cap?Math.min(100,Math.round(booked/cap*100)):0;return `<div class="tripcard"><div class="triphead"><div><div class="triptitle">${esc(p.title)}</div><div class="tripmeta">🗓 ${p.departure_date||'غير محدد'} · ${p.travel_type==='جو'?'✈️ طيران':p.travel_type==='بر'?'🚌 بر':'🔄 '+esc(p.travel_type||'—')}<br>🏨 الأسعار والسكن حسب الباقة</div></div><span class="badge ${p.status}">${statusName(p.status)}</span></div><div class="mini-actions"><button class="btn gold" onclick="openTripPilgrims('${p.id}')">👥 المعتمرون</button>${window.__canPilgrimManage?`<button class="btn ghost" type="button" onclick="openFullTripManagement('${p.id}')">⚙️ إدارة كاملة</button>`:''}<button class="btn primary" onclick='fill(${JSON.stringify(p)})'>✏️ تعديل</button></div></div>`}).join('')||'<div class="empty">لا توجد رحلات.</div>';
+   $('tripCards').innerHTML=rows.slice(0,6).map(p=>{const booked=pilgrimCount(p);const cap=Number(p.seats_total||0);const used=cap?Math.min(100,Math.round(booked/cap*100)):0;return `<div class="tripcard"><div class="triphead"><div><div class="triptitle">${esc(p.title)}</div><div class="tripmeta">🗓 ${p.departure_date||'غير محدد'} · ${p.travel_type==='جو'?'✈️ طيران':p.travel_type==='بر'?'🚌 بر':'🔄 '+esc(p.travel_type||'—')}<br>👥 <b style="color:var(--green)">${booked} معتمر مسجل</b><br>🏨 الأسعار والسكن حسب الباقة</div></div><span class="badge ${p.status}">${statusName(p.status)}</span></div><div class="mini-actions"><button class="btn gold" onclick="openTripPilgrims('${p.id}')">👥 المعتمرون</button>${window.__canPilgrimManage?`<button class="btn ghost" type="button" onclick="openFullTripManagement('${p.id}')">⚙️ إدارة كاملة</button>`:''}<button class="btn primary" onclick='fill(${JSON.stringify(p)})'>✏️ تعديل</button></div></div>`}).join('')||'<div class="empty">لا توجد رحلات.</div>';
    $('sAll').textContent=data.length;$('sPublished').textContent=data.filter(x=>x.status==='published').length;
  }
  render();
