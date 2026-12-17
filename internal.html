@@ -502,7 +502,7 @@ async function load(){
    db.from('installment_plans').select('*').order('due_date'),
    db.from('payments').select('id,booking_id,amount,currency,payment_method,payment_date,notes'),
    canFinance ? db.from('expenses').select('*').order('expense_date',{ascending:false}) : Promise.resolve({data:[],error:null}),
-   db.from('visa_email_events').select('id,subject,attachment_name,received_at,viewed_at,matched_pilgrim_id,status').is('viewed_at',null).order('received_at',{ascending:false}).limit(20)
+   db.from('visa_email_events').select('id,subject,attachment_name,received_at,viewed_at,matched_pilgrim_id,status').is('viewed_at',null).order('received_at',{ascending:false})
  ]);
  const er=[b,p,pr,i,pay,e,v].find(x=>x.error);
  if(er){$('alerts').innerHTML='<div class="alert">'+esc(er.error.message)+'</div>';return}
@@ -532,7 +532,7 @@ function render(){
  const bookingById=new Map(B.map(x=>[x.id,x]));
  const programById=new Map(PR.map(x=>[x.id,x]));
  const isCompletedBooking=b=>{const pr=b?programById.get(b.program_id):null;return pr?.status==='full';};
- const isActiveBooking=b=>!!b && b.status!=='cancelled' && !isCompletedBooking(b);
+ const isActiveBooking=b=>{if(!b||b.status==='cancelled')return false;const pr=programById.get(b.program_id);return !!pr&&pr.status==='published'&&pr.status!=='full';};
  const activeBookingIds=new Set(B.filter(isActiveBooking).map(x=>x.id));
  const overdue=I.filter(x=>x.status!=='paid'&&x.due_date&&x.due_date<today&&activeBookingIds.has(x.booking_id)).length;
  const docs=P.filter(x=>(!x.passport_number||!x.passport_expiry)&&activeBookingIds.has(x.booking_id)).length;
@@ -549,7 +549,16 @@ function render(){
    if(a!==null&&a<18&&!x.guardian_accompanied&&!x.guardian_authorization_path) missingBy.guardian.push(x);
  });
  const missingTotal=Object.values(missingBy).reduce((n,a)=>n+a.length,0);
- const unreadVisaEvents=Array.isArray(window.qawafelUnreadVisaEvents)?window.qawafelUnreadVisaEvents:[];
+ const unreadVisaEvents=(Array.isArray(window.qawafelUnreadVisaEvents)?window.qawafelUnreadVisaEvents:[]).filter(event=>{
+   if(!event.matched_pilgrim_id)return true;
+   const matchedPilgrim=P.find(x=>x.id===event.matched_pilgrim_id);
+   if(!matchedPilgrim?.booking_id)return true;
+   const matchedBooking=bookingById.get(matchedPilgrim.booking_id);
+   if(!matchedBooking)return true;
+   const matchedProgram=programById.get(matchedBooking.program_id);
+   if(!matchedProgram)return true;
+   return matchedBooking.status!=='cancelled'&&matchedProgram.status==='published';
+ });
  const unreadVisaCount=unreadVisaEvents.length;
  const totalAlerts=overdue+docs+pendingVisas.length+missingTotal+unpaidPilgrims.length+unreadVisaCount;
  const issueMeta={phone:['📱','نقص رقم الهاتف','phone'],residence:['🏠','نقص محل السكن','residence'],governorate:['🏛️','نقص المحافظة','governorate'],guardian:['👨‍👦','نقص وكالة القاصر','guardian']};
