@@ -871,6 +871,7 @@ function editManualExpense(id){
  const la=label('المبلغ'),amount=input('number',Number(x.amount||0));amount.id='editExpenseAmount';
  const ld=label('البيان'),desc=input('text',x.description||'');desc.id='editExpenseDescription';
  const ldt=label('التاريخ'),date=input('date',String(x.transaction_date||'').slice(0,10));date.id='editExpenseDate';
+ const ln=label('تفاصيل أين صُرف؟ / الملاحظات');const notes=document.createElement('textarea');notes.id='editExpenseNotes';notes.value=x.notes||'';notes.placeholder='اكتب تفاصيل وجهة الصرف...';notes.rows=4;notes.style.cssText='width:100%;padding:10px;margin:0 0 8px;box-sizing:border-box;resize:vertical;font:inherit';
  const allocBox=document.createElement('div');allocBox.id='editSharedAllocations';
  const renderEditAlloc=()=>{
    if(mode.value!=='shared'){multi.style.display='none';allocBox.innerHTML='';return}
@@ -887,7 +888,7 @@ function editManualExpense(id){
  const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;justify-content:flex-start;flex-wrap:wrap;margin-top:8px';
  const cancel=document.createElement('button');cancel.type='button';cancel.className='btn';cancel.textContent='إلغاء';cancel.onclick=closeExpenseEditor;
  const save=document.createElement('button');save.type='button';save.className='btn primary';save.textContent='💾 حفظ التعديل';save.onclick=()=>saveEditedExpense(id);
- actions.append(cancel,save);card.append(title,lp,mode,program,multi,allocBox,la,amount,ld,desc,ldt,date,actions);wrap.appendChild(card);document.body.appendChild(wrap);
+ actions.append(cancel,save);card.append(title,lp,mode,program,multi,allocBox,la,amount,ld,desc,ldt,date,ln,notes,actions);wrap.appendChild(card);document.body.appendChild(wrap);
  renderEditAlloc();
  wrap.addEventListener('click',e=>{if(e.target===wrap)closeExpenseEditor()});
 }
@@ -897,6 +898,7 @@ async function saveEditedExpense(id){
  const amount=Number(document.getElementById('editExpenseAmount')?.value||0);
  const description=(document.getElementById('editExpenseDescription')?.value||'').trim();
  const date=document.getElementById('editExpenseDate')?.value;
+ const notes=(document.getElementById('editExpenseNotes')?.value||'').trim();
  const mode=document.getElementById('editExpenseMode')?.value||'single';
  if(!amount||amount<=0){alert('المبلغ غير صحيح.');return}
  if(!date){alert('اختر التاريخ.');return}
@@ -912,7 +914,7 @@ async function saveEditedExpense(id){
    const pid=document.getElementById('editExpenseProgram')?.value||null;
    if(pid)rows=[{program_id:pid,allocated_amount:amount}];
  }
- const r=await db.from('finance_transactions').update({amount,description:description||x.description,transaction_date:new Date(date+'T12:00:00').toISOString(),program_id:rows.length===1?rows[0].program_id:null}).eq('id',id).eq('source_type','manual').eq('direction','out');
+ const r=await db.from('finance_transactions').update({amount,description:description||x.description,notes,transaction_date:new Date(date+'T12:00:00').toISOString(),program_id:rows.length===1?rows[0].program_id:null}).eq('id',id).eq('source_type','manual').eq('direction','out');
  if(r.error){alert(r.error.message);return}
  const d=await db.from('finance_transaction_programs').delete().eq('finance_transaction_id',id);
  if(d.error){alert('تم تعديل الحركة لكن تعذر تحديث ربط الرحلات: '+d.error.message);await loadAll();return}
