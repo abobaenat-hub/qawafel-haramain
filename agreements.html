@@ -94,7 +94,7 @@
 </section>
 </main>
 
-<div id="agreementMessageModal" class="candidate hide"><div class="candidate-card" style="width:min(720px,100%)"><div class="toolbar" style="justify-content:space-between"><h3 style="margin:0;color:var(--n)">📋 رسالة الاتفاقية</h3><button class="btn gray" type="button" id="closeAgreementMessage">إغلاق</button></div><textarea id="agreementMessageText" readonly style="margin-top:10px;min-height:390px;line-height:1.9;direction:rtl"></textarea><div class="toolbar" style="margin-top:10px"><button class="btn primary" type="button" id="copyAgreementMessage">نسخ الرسالة</button></div></div></div>
+<div id="agreementMessageModal" class="candidate hide"><div class="candidate-card" style="width:min(720px,100%)"><div class="toolbar" style="justify-content:space-between"><h3 style="margin:0;color:var(--n)">📋 رسالة الاتفاقية</h3><button class="btn gray" type="button" id="closeAgreementMessage">إغلاق</button></div><div class="field" style="margin-top:10px"><label for="agreementGroupNumber">رقم المجموعة (تدخله أنت)</label><input id="agreementGroupNumber" type="text" placeholder="اكتب رقم المجموعة"></div><textarea id="agreementMessageText" readonly style="margin-top:10px;min-height:390px;line-height:1.9;direction:rtl"></textarea><div class="toolbar" style="margin-top:10px"><button class="btn primary" type="button" id="copyAgreementMessage">نسخ الرسالة</button></div></div></div>
 
 <div id="candidateModal" class="candidate hide"><div class="candidate-card"><div class="toolbar" style="justify-content:space-between"><h3 style="margin:0;color:var(--n)">اختيار معتمر للخانة <span id="slotLabel"></span></h3><button class="btn gray" onclick="closeCandidate()">إغلاق</button></div><div class="notice" style="margin-top:10px">تظهر هنا المعتمرون الذين لم يتم ترحيلهم إلى الفيزا بعد. اختيار المعتمر يحجز الخانة فقط، ولا يعتبره مرحّلًا. الترحيل يتم لاحقًا من زر «ترحيل إلى الفيزا».</div><input id="candidateSearch" style="margin-top:10px" placeholder="بحث بالاسم أو الجواز أو رمز الملف"><div id="candidateList" class="candidate-list"></div></div></div>
 
@@ -240,7 +240,7 @@ function render(){
    const status=a.active===false?'<span class="badge b-red">متوقفة</span>':a.agreement_kind==='hotel'&&rem===0?'<span class="badge b-orange">مكتملة</span>':'<span class="badge b-green">متاحة</span>';
    const linked=agreementProgramsLabel(a.id);
    const linkedHtml=linked.length?linked.map(x=>'<span class="badge b-gray" style="margin:2px">'+esc(x)+'</span>').join(''):'<span class="badge b-gray">غير مرتبطة برحلة</span>';
-   return `<tr class="agreement-row"><td>${kindLabel(a.agreement_kind)}</td><td><b>${esc(a.agreement_number)}</b></td><td>${linkedHtml}</td><td>${cityLabel(a.city)}</td><td>${esc(a.hotel_name||'—')}</td><td>${esc(a.check_in||'—')}</td><td>${esc(a.check_out||'—')}</td><td>${a.capacity??'—'}</td><td>${a.agreement_kind==='hotel'?used:'—'}</td><td>${rem??'—'}</td><td>${status}</td><td><div class="toolbar">${a.agreement_kind==='hotel'?`<button type="button" class="btn primary open-agreement-btn" data-agreement-id="${a.id}">فتح الخانات</button><button type="button" class="btn gold" onclick="event.stopPropagation();openSingleAgreementMessage('${a.id}')">رسالة الفندق</button>`:''}<button class="btn red" onclick="event.stopPropagation();toggleAgreement('${a.id}',${a.active!==false})">${a.active===false?'تفعيل':'إيقاف'}</button><button class="btn red agreement-delete-btn" onclick="event.stopPropagation();deleteAgreement('${a.id}')">حذف</button></div></td></tr>`;
+   return `<tr class="agreement-row"><td>${kindLabel(a.agreement_kind)}</td><td><b>${esc(a.agreement_number)}</b></td><td>${linkedHtml}</td><td>${cityLabel(a.city)}</td><td>${esc(a.hotel_name||'—')}</td><td>${esc(a.check_in||'—')}</td><td>${esc(a.check_out||'—')}</td><td>${a.capacity??'—'}</td><td>${a.agreement_kind==='hotel'?used:'—'}</td><td>${rem??'—'}</td><td>${status}</td><td><div class="toolbar">${a.agreement_kind==='hotel'?`<button type="button" class="btn primary open-agreement-btn" data-agreement-id="${a.id}">فتح الخانات</button>`:''}<button class="btn red" onclick="event.stopPropagation();toggleAgreement('${a.id}',${a.active!==false})">${a.active===false?'تفعيل':'إيقاف'}</button><button class="btn red agreement-delete-btn" onclick="event.stopPropagation();deleteAgreement('${a.id}')">حذف</button></div></td></tr>`;
  }).join('')||'<tr><td colspan="12" style="text-align:center;color:var(--muted)">لا توجد اتفاقيات.</td></tr>';
  document.querySelectorAll('.open-agreement-btn').forEach(btn=>{btn.onclick=e=>{e.preventDefault();e.stopPropagation();openAgreement(btn.dataset.agreementId);};});
 }
@@ -349,61 +349,29 @@ function updateGroupAgreementInfoOnly(){
 function buildAgreementMessage(){
  const mdId=$('groupMadinahAgreement')?.value||'',mkId=$('groupMakkahAgreement')?.value||'';
  const md=A.find(a=>a.id===mdId),mk=A.find(a=>a.id===mkId);
- const ids=groupSelectedIds();
- const linkedCount=ids.length;
- const date=(v)=>v?new Date(v+'T00:00:00').toLocaleDateString('en-GB'):''; 
- const arrival=md?.check_in||'',departure=mk?.check_out||'';
- return `رقم المجموعة:
+ const selectedPrograms=new Set(selectedLinkProgramIds||[]);
+ const idsForAgreement=a=>new Set(AS.filter(x=>x.agreement_id===a?.id&&(!selectedPrograms.size||selectedPrograms.has(x.program_id))).map(x=>x.pilgrim_id));
+ const mdIds=idsForAgreement(md),mkIds=idsForAgreement(mk);
+ let pilgrimIds;
+ if(md&&mk)pilgrimIds=[...mdIds].filter(id=>mkIds.has(id));
+ else pilgrimIds=[...(md?mdIds:mkIds)];
+ const date=v=>v?new Date(v+'T00:00:00').toLocaleDateString('en-GB'):'—';
+ return `رقم المجموعة: ${$('agreementGroupNumber')?.value?.trim()||''}
 
-عدد المعتمرين: ${linkedCount}
+عدد المعتمرين: ${pilgrimIds.length}
 
 الجنسية: العراق
 
-اسم فندق مكة: ${mk?.hotel_name||''}
+اسم فندق مكة: ${mk?.hotel_name||'—'}
 تاريخ الدخول: ${date(mk?.check_in)}
 تاريخ الخروج: ${date(mk?.check_out)}
-رقم الاتفاقية: ${mk?.agreement_number||''}
+رقم اتفاقية مكة: ${mk?.agreement_number||'—'}
 
-اسم فندق المدينة: ${md?.hotel_name||''}
+اسم فندق المدينة: ${md?.hotel_name||'—'}
 تاريخ الدخول: ${date(md?.check_in)}
 تاريخ الخروج: ${date(md?.check_out)}
-رقم الاتفاقية: ${md?.agreement_number||''}
-
-تاريخ الوصول مع رقم الرحلة:
-التاريخ: ${date(arrival)}
-
-تاريخ المغادرة مع رقم الرحلة:
-التاريخ: ${date(departure)}
-
+رقم اتفاقية المدينة: ${md?.agreement_number||'—'}
 `;
-}
-function openSingleAgreementMessage(agreementId){
- const a=A.find(x=>x.id===agreementId);
- if(!a||a.agreement_kind!=='hotel'){toast('اختر اتفاقية فندقية صحيحة.',false);return;}
- const rows=AS.filter(x=>x.agreement_id===a.id);
- const pilgrimIds=[...new Set(rows.map(x=>x.pilgrim_id))];
- const date=v=>v?new Date(v+'T00:00:00').toLocaleDateString('en-GB'):'—';
- const programIds=[...new Set(rows.map(x=>x.program_id))];
- const tripNames=programIds.map(id=>PROGRAMS.find(p=>p.id===id)).filter(Boolean).map(programLabel);
- const message=[
- 'رقم المجموعة:',
- '',
- 'عدد المعتمرين: '+pilgrimIds.length,
- '',
- 'الجنسية: العراق',
- '',
- 'المدينة: '+cityLabel(a.city),
- 'اسم الفندق: '+(a.hotel_name||''),
- 'تاريخ الدخول: '+date(a.check_in),
- 'تاريخ الخروج: '+date(a.check_out),
- 'رقم الاتفاقية: '+(a.agreement_number||''),
- '',
- 'الرحلات المرتبطة:',
- tripNames.length?tripNames.join('\n'):'—',
- ''
- ].join('\n');
- $('agreementMessageText').value=message;
- $('agreementMessageModal').classList.remove('hide');
 }
 function openAgreementMessage(){
  const t=$('agreementMessageText'); if(!t)return;
@@ -626,7 +594,7 @@ async function start(){
   setupGroupPilgrimDragSelection();
   $('toggleAddAgreement').onclick=()=>{$('addAgreementBody').classList.toggle('hide');};$('kind').onchange=toggleHotelFields;$('search').oninput=render;$('filter').onchange=render;$('groupMadinahAgreement').onchange=()=>{renderGroupPilgrims();updateGroupAgreementInfo();};$('groupMakkahAgreement').onchange=()=>{renderGroupPilgrims();updateGroupAgreementInfo();};$('groupPilgrimSearch').oninput=renderGroupPilgrims;$('groupPilgrimList').addEventListener('change',updateGroupSelectionInfo);$('groupSelectAll').onclick=()=>{document.querySelectorAll('#groupPilgrimList input[type="checkbox"]:not(:disabled)').forEach(x=>x.checked=true);updateGroupSelectionInfo();};$('groupClearAll').onclick=()=>{document.querySelectorAll('#groupPilgrimList input[type="checkbox"]').forEach(x=>x.checked=false);updateGroupSelectionInfo();};$('saveGroupAssignments').onclick=saveGroupAssignments;
  $('groupProgramSelect').onchange=(e)=>{const t=e.target;if(t?.type!=='checkbox')return;selectedLinkProgramIds=Array.from($('groupProgramSelect').querySelectorAll('input[type="checkbox"]:checked')).map(x=>x.value);$('groupMadinahAgreement').value='';$('groupMakkahAgreement').value='';$('groupPilgrimSearch').value='';renderPilgrimLinker();};
- $('showAgreementMessage').onclick=openAgreementMessage;$('cancelEditAgreement').onclick=resetAgreementForm;
+ $('showAgreementMessage').onclick=openAgreementMessage;$('agreementGroupNumber').oninput=()=>{if(!$('agreementMessageModal').classList.contains('hide'))$('agreementMessageText').value=buildAgreementMessage();};$('cancelEditAgreement').onclick=resetAgreementForm;
  $('closeAgreementMessage').onclick=closeAgreementMessage;
  $('copyAgreementMessage').onclick=copyAgreementMessage;
  $('add').onclick=addAgreement;$('refresh').onclick=load;$('logout').onclick=async()=>{await db.auth.signOut();location.href='./index.html'};
