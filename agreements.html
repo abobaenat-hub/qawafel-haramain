@@ -198,7 +198,11 @@ function updateProgramInfo(){
  $('programInfo').innerHTML=selected.length?'<b>تم اختيار '+selected.length+' رحلة</b><br><span style="font-size:9px">'+selected.map(x=>esc(programLabel(x))).join(' | ')+'</span><br><span style="font-size:9px">'+(p?'يمكن الآن العمل على هذه الرحلة.':'عند اختيار أكثر من رحلة، ربط الاتفاقية يشملها كلها. لإدارة خانات المعتمرين يجب اختيار رحلة واحدة فقط.')+'</span>':'اختر رحلة منشورة واحدة أو أكثر. الاتفاقية سترتبط بكل الرحلات المختارة.';
 }
 function getSelectedProgramId(){ return selectedLinkProgramIds.length===1?selectedLinkProgramIds[0]:null; }
-function getSelectedAgreementProgramId(){return selectedProgramIds.length===1?selectedProgramIds[0]:null;}
+function getSelectedAgreementProgramId(){
+ const checked=$('agreementProgramSelect')?.querySelectorAll('input[type="checkbox"]:checked');
+ const ids=checked?Array.from(checked).map(x=>x.value).filter(Boolean):selectedProgramIds;
+ return ids.length===1?ids[0]:null;
+}
 function selectPrograms(){
  selectedProgramIds=Array.from($('agreementProgramSelect').querySelectorAll('input[type="checkbox"]:checked')).map(o=>o.value).filter(Boolean);
  selectedProgram=selectedProgramIds.length===1?selectedProgramIds[0]:null;
@@ -510,7 +514,8 @@ async function toggleAgreement(id,wasActive){
 function visaTransferCandidates(agreementId){
  const programId=getSelectedAgreementProgramId();
  if(!programId)return {eligible:[],skipped:0};
- const linked=assigned(agreementId,programId).filter(x=>x.status!=='transferred');
+ // حالة الترحيل المعتمدة هي visa_transferred_at في سجل المعتمر؛ لا نعتمد على status للخانة.
+ const linked=assigned(agreementId,programId);
  const unique=[...new Set(linked.map(x=>x.pilgrim_id))];
  const eligible=[];
  for(const pid of unique){
