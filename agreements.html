@@ -19,7 +19,7 @@
 .detail{background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:13px;margin-top:10px}.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:10px}.slot{background:#fff;border:1px solid #dce5ea;border-radius:12px;padding:10px;min-height:75px}.slot.empty{border-style:dashed;text-align:center}.slot b{display:block;color:var(--n);font-size:11px}.slot small{display:block;color:var(--muted);margin-top:4px;font-size:9px}.slot .slot-actions{display:flex;gap:5px;margin-top:7px}.slot .slot-actions button{font-size:9px;padding:6px 7px}
 .candidate{position:fixed;inset:0;background:#142638a8;display:flex;align-items:center;justify-content:center;padding:14px;z-index:100}.candidate-card{width:min(700px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:18px;padding:18px}.candidate-list{display:grid;gap:7px;margin-top:10px}.candidate-item{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--line);border-radius:11px;padding:10px}.candidate-item b{font-size:11px}.candidate-item small{display:block;color:var(--muted);font-size:9px;margin-top:3px}
 .notice{background:#fff9ec;border:1px solid #efd9a6;color:#72551a;padding:11px;border-radius:11px;font-size:10px;line-height:1.8}
-.trip-checkboxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;max-height:260px;overflow:auto;padding:2px}
+.trip-checkboxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;max-height:260px;overflow:auto;padding:2px}.package-group{border:1px solid #dce5ea;border-radius:12px;background:#fff;padding:10px;margin:8px 0}.package-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.package-group-head b{color:var(--n);font-size:12px}.package-group-head small{color:var(--muted);font-size:10px}.package-group-actions{display:flex;gap:6px}.package-group-actions button{font-size:9px;padding:6px 8px}.package-group-list{display:grid;gap:6px;margin-top:8px}.package-pilgrim-item{display:flex;align-items:center;gap:9px;padding:9px;border:1px solid #e5ebee;border-radius:9px;background:#fbfcfd;cursor:pointer}.package-pilgrim-item input{width:18px;height:18px;accent-color:var(--n);flex:0 0 auto}.package-pilgrim-item b{font-size:11px;color:var(--n)}.package-pilgrim-item small{display:block;font-size:9px;color:var(--muted);margin-top:3px}
 .trip-check{display:flex;align-items:center;gap:10px;border:1px solid #d8e1e6;border-radius:11px;padding:10px 11px;background:#fff;cursor:pointer;transition:.15s}
 .trip-check:hover{border-color:var(--g);background:#fffaf0}
 .trip-check input{width:19px;height:19px;accent-color:var(--n);flex:0 0 auto;margin:0}
@@ -101,7 +101,7 @@
 <script>
 const U='https://ymjkzvdjpuuxkcgkmbtc.supabase.co',K='sb_publishable_PIYJ3bv6D5gWl3nXyot3Qg__gZKtexJ';
 const db=window.supabase.createClient(U,K);
-let A=[],AS=[],P=[],PROGRAMS=[],BOOKING_PROGRAMS={},AGP=[],selectedProgramIds=[],selectedProgram=null,selectedAgreement=null,selectedSlot=null,selectedLinkProgramIds=[];
+let A=[],AS=[],P=[],PROGRAMS=[],BOOKING_PROGRAMS={},BOOKING_PACKAGES={},PACKAGES=[],AGP=[],selectedProgramIds=[],selectedProgram=null,selectedAgreement=null,selectedSlot=null,selectedLinkProgramIds=[];
 
 const $=id=>document.getElementById(id);
 function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
@@ -135,14 +135,15 @@ async function load(){
   PROGRAMS=rr.data||[];
   if(!PROGRAMS.length){$('groupProgramSelect').innerHTML='<div class="notice">تم الاتصال بقاعدة البيانات، لكن لم تُرجع قائمة الرحلات أي سجلات.</div>';}
   else { renderPilgrimLinker(); }
-  const [ar,sr,br,pr,agr]=await Promise.all([
+  const [ar,sr,br,pr,agr,pkr]=await Promise.all([
     db.from('travel_agreements').select('*').is('archived_at',null).order('created_at',{ascending:false}),
     db.from('travel_agreement_assignments').select('*').order('slot_number'),
-    db.from('bookings').select('id,program_id'),
+    db.from('bookings').select('id,program_id,package_id'),
     db.from('pilgrims').select('id,full_name,passport_number,profile_code,visa_status,visa_transferred_at,booking_id').order('created_at',{ascending:false}),
-    db.from('travel_agreement_programs').select('agreement_id,program_id').order('created_at',{ascending:true})
+    db.from('travel_agreement_programs').select('agreement_id,program_id').order('created_at',{ascending:true}),
+    db.from('program_packages').select('id,program_id,name,active').order('created_at',{ascending:true})
   ]);
-  const errors=[ar,sr,br,pr,agr].filter(x=>x.error);
+  const errors=[ar,sr,br,pr,agr,pkr].filter(x=>x.error);
   if(errors.length){
     const message=errors.map(x=>x.error.message).join(' | ');
     toast('تعذر تحميل بيانات إدارة الاتفاقيات: '+message,false);
@@ -153,8 +154,10 @@ async function load(){
   A=ar.data||[];
   AS=sr.data||[];
   BOOKING_PROGRAMS=Object.fromEntries((br.data||[]).map(x=>[x.id,x.program_id]));
+  BOOKING_PACKAGES=Object.fromEntries((br.data||[]).map(x=>[x.id,x.package_id]));
   P=pr.data||[];
   AGP=agr.data||[];
+  PACKAGES=pkr.data||[];
   render();
   renderGroupAgreementOptions();
   renderPilgrimLinker();
@@ -287,6 +290,19 @@ function updateGroupAgreementInfo(){
  ids.forEach(([sid,iid])=>{const a=A.find(x=>x.id===$(sid)?.value);$(iid).innerHTML=a?'رقم الاتفاقية: <b>'+esc(a.agreement_number||'—')+'</b> | السعة: '+(a.capacity||0)+' | المستخدم: '+globalAssigned(a.id).length+' | المتبقي: '+remaining(a):'';});
  updateGroupSelectionInfo();
 }
+function packageNameForPilgrim(p){
+ const packageId=p?.package_id||BOOKING_PACKAGES[p?.booking_id]||null;
+ const pack=PACKAGES.find(x=>x.id===packageId);
+ return pack?.name||'بدون باقة محددة';
+}
+function selectPackageGroup(packageId,checked){
+ const ids=P.filter(p=>bookingProgramId(p.booking_id)===null?false:selectedLinkProgramIds.includes(bookingProgramId(p.booking_id)))
+   .filter(p=>(p.package_id||BOOKING_PACKAGES[p.booking_id]||'')===packageId)
+   .map(p=>p.id);
+ const box=$('groupPilgrimList');
+ ids.forEach(id=>{const cb=Array.from(box.querySelectorAll('input[type="checkbox"]')).find(x=>x.value===id);if(cb)cb.checked=checked;});
+ updateGroupSelectionInfo();
+}
 function renderGroupPilgrims(){
  const linkedProgramIds=selectedAgreementProgramIds();
  const box=$('groupPilgrimList'); if(!box)return;
@@ -299,19 +315,23 @@ function renderGroupPilgrims(){
  const list=P.filter(p=>{
    const pid=bookingProgramId(p.booking_id);
    if(!linkedProgramIds.includes(pid))return false;
-   // إذا اختيرت اتفاقية واحدة: أخفِ المعتمر بعد ربطه بها.
-   // إذا اختيرت اتفاقيتا المدينة ومكة: يبقى ظاهرًا حتى يكتمل الربط بالاثنتين.
    if(selectedAgreements.length){
      const linked=new Set(AS.filter(x=>x.pilgrim_id===p.id&&x.program_id===pid).map(x=>x.agreement_id));
      const applicableAgreements=selectedAgreements.filter(aid=>AGP.some(x=>x.agreement_id===aid&&x.program_id===pid));
      const fullyLinked=applicableAgreements.length>0&&applicableAgreements.every(aid=>linked.has(aid));
      if(fullyLinked)return false;
    }
-   return !q||[p.full_name,p.passport_number,p.profile_code].join(' ').toLowerCase().includes(q);
+   return !q||[p.full_name,p.passport_number,p.profile_code,packageNameForPilgrim(p)].join(' ').toLowerCase().includes(q);
  });
- box.innerHTML=list.map(p=>{
-   const pid=bookingProgramId(p.booking_id),prog=PROGRAMS.find(x=>x.id===pid);
-   return '<label class="group-pilgrim-item"><input type="checkbox" value="'+p.id+'" data-program-id="'+esc(pid||'')+'" '+(selected.has(p.id)?'checked':'')+'><span class="gpi-text"><b>'+esc(p.full_name)+'</b><small>'+esc(p.passport_number||'—')+' · '+esc(p.profile_code||'—')+' · '+esc(prog?.title||'رحلة غير معروفة')+(p.visa_transferred_at?' · 🔵 مرحّل للفيزا':' · 🟡 غير مرحّل')+'</small></span></label>';
+ const groups=new Map();
+ list.forEach(p=>{const key=p.package_id||BOOKING_PACKAGES[p.booking_id]||'__none__';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p);});
+ box.innerHTML=Array.from(groups.entries()).map(([packageId,people])=>{
+   const title=packageId==='__none__'?'بدون باقة محددة':(PACKAGES.find(x=>x.id===packageId)?.name||'باقة غير معروفة');
+   const groupChecked=people.length>0&&people.every(p=>selected.has(p.id));
+   return '<section class="package-group"><div class="package-group-head"><div><b>'+esc(title)+'</b><br><small>'+people.length+' حاجز ضمن هذه الباقة</small></div><div class="package-group-actions"><button type="button" class="btn gray" onclick="selectPackageGroup(\''+esc(packageId)+'\',true)">تحديد المجموعة</button><button type="button" class="btn gray" onclick="selectPackageGroup(\''+esc(packageId)+'\',false)">إلغاء المجموعة</button></div></div><div class="package-group-list">'+people.map(p=>{
+     const pid=bookingProgramId(p.booking_id),prog=PROGRAMS.find(x=>x.id===pid);
+     return '<label class="package-pilgrim-item"><input type="checkbox" value="'+p.id+'" data-program-id="'+esc(pid||'')+'" '+(selected.has(p.id)?'checked':'')+'><span><b>'+esc(p.full_name)+'</b><small>'+esc(p.passport_number||'—')+' · '+esc(p.profile_code||'—')+' · '+esc(prog?.title||'رحلة غير معروفة')+(p.visa_transferred_at?' · 🔵 مرحّل للفيزا':' · 🟡 غير مرحّل')+'</small></span></label>';
+   }).join('')+'</div></section>';
  }).join('')||'<div class="notice">لا يوجد معتمرون متاحون ضمن الرحلات المحددة.</div>';
  updateGroupSelectionInfo();
 }
