@@ -14,10 +14,12 @@
 <section class="toolbar"><div class="tabs"><button class="tab active" id="landTab" onclick="switchType('بر')">🚌 معتمرو البر</button><button class="tab" id="airTab" onclick="switchType('جو')">✈️ معتمرو الجو</button></div><div class="tabs" aria-label="حالة الرحلات"><button class="tab active" id="publishedTripsTab" onclick="switchTripStatus('published')">الرحلات المنشورة</button><button class="tab" id="completedTripsTab" onclick="switchTripStatus('full')">الرحلات المكتملة</button><button class="tab" id="archivedTripsTab" onclick="switchTripStatus('archived')">أرشيف الرحلات</button></div><div class="filters"><div class="field"><label>الرحلة</label><select id="programFilter" onchange="render()"><option value="">كل الرحلات</option></select></div><div class="field"><label>بحث بالاسم أو الجواز</label><input id="search" oninput="render()" placeholder="اكتب اسم المعتمر أو رقم الجواز"></div><div class="field"><label>حالة الجواز</label><select id="passportFilter" onchange="render()"><option value="all">الكل</option><option value="ready">يوجد جواز</option><option value="missing">بدون جواز</option></select></div></div><div class="supervisor-picker" id="supervisorPicker"><label>👤 إضافة مشرفين إلى ملف الطيران (اختياري)</label><div class="supervisor-options" id="airlineSupervisorOptions"></div><small>يمكن اختيار مشرف واحد أو أكثر. ستُرفق بيانات الجواز من الأرشيف، ولن يُنشأ لهم حجز معتمر.</small></div><div class="selectionbar"><span id="selectionText">لم يتم تحديد أي جواز</span><div class="actions"><button class="btn outline" onclick="refreshData()">↻ تحديث</button><button class="btn green" onclick="downloadAllCurrent()">⬇️ تحميل كل جوازات القسم PDF</button><button class="btn" style="background:#0b5d45;color:#fff" onclick="exportAirlineExcel()">✈️ تعبئة ملف شركة الطيران</button></div></div></section>
 <section id="list" class="list"><div class="loading">جاري تحميل الجوازات...</div></section>
 </main><div id="toast" class="toast"></div>
+<div id="supervisorAssignmentModal" class="modal"><div class="modal-card"><h3>تحديد ملف كل مشرف</h3><p>اختر تاريخ العودة الذي تريد إدراج اسم كل مشرف ضمن ملفه. لن يُضاف المشرف إلى أي ملف آخر.</p><div id="supervisorAssignmentRows" style="display:grid;gap:12px;max-height:48vh;overflow:auto"></div><div class="modal-actions"><button class="btn outline" type="button" onclick="cancelSupervisorAssignments()">إلغاء</button><button class="btn gold" type="button" onclick="confirmSupervisorAssignments()">متابعة إنشاء الملفات</button></div></div></div>
 <div id="confirm" class="modal"><div class="modal-card"><h3>تأكيد تحميل الجوازات</h3><p id="confirmText"></p><div class="modal-actions"><button class="btn outline" onclick="closeConfirm()">إلغاء</button><button class="btn gold" onclick="confirmDownload()">نعم، إنشاء PDF</button></div></div></div>
 <script>
 const U='https://ymjkzvdjpuuxkcgkmbtc.supabase.co',K='sb_publishable_PIYJ3bv6D5gWl3nXyot3Qg__gZKtexJ',db=supabase.createClient(U,K);
 let programs=[],pilgrims=[],airlineSupervisors=[],packagesById={},currentType='بر',currentTripStatus='published',filtered=[],selected=new Set(),pendingIds=[];
+let supervisorAssignmentResolver=null;
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(window.__toast);window.__toast=setTimeout(()=>$('toast').classList.remove('show'),3200)}
 function normType(v){return String(v||'').trim()==='جو'?'جو':'بر'}
@@ -64,6 +66,23 @@ function airlineReturnDate(p){
  }
  return String(program?.return_date||'').slice(0,10)||'بدون-تاريخ-عودة';
 }
+function chooseSupervisorAssignments(supervisors,groupEntries){
+ if(!supervisors.length)return Promise.resolve({});
+ const modal=$('supervisorAssignmentModal'),rows=$('supervisorAssignmentRows');
+ const options=groupEntries.map(([date,people])=>({date,label:(date==='بدون-تاريخ-عودة'?'تاريخ العودة غير محدد':airlineDate(date))+' — '+people.length+' معتمر'}));
+ rows.innerHTML=supervisors.map(person=>'<div style="padding:11px;border:1px solid #dce7ed;border-radius:12px"><label style="display:block;font-weight:900;margin-bottom:7px">'+esc(person.display_name||person.full_name||'مشرف')+'</label><select data-supervisor-id="'+esc(person.id)+'" style="width:100%;height:44px;border:1px solid #c9d8df;border-radius:10px;padding:0 10px;font:inherit"><option value="">لا تضف هذا المشرف</option>'+options.map(o=>'<option value="'+esc(o.date)+'">'+esc(o.label)+'</option>').join('')+'</select></div>').join('');
+ modal.classList.add('show');
+ return new Promise(resolve=>{supervisorAssignmentResolver=resolve;});
+}
+function confirmSupervisorAssignments(){
+ const result={};document.querySelectorAll('#supervisorAssignmentRows select[data-supervisor-id]').forEach(el=>{if(el.value)result[String(el.dataset.supervisorId)]=el.value;});
+ $('supervisorAssignmentModal').classList.remove('show');
+ if(supervisorAssignmentResolver){supervisorAssignmentResolver(result);supervisorAssignmentResolver=null;}
+}
+function cancelSupervisorAssignments(){
+ $('supervisorAssignmentModal').classList.remove('show');
+ if(supervisorAssignmentResolver){supervisorAssignmentResolver(null);supervisorAssignmentResolver=null;}
+}
 function airlineFileSafe(v){return String(v||'').normalize('NFKC').replace(/[^\\w\\u0600-\\u06FF-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,70)||'group';}
 async function exportAirlineExcel(){
  const pf=$('programFilter').value;
@@ -76,9 +95,10 @@ async function exportAirlineExcel(){
  list.forEach(p=>{const date=airlineReturnDate(p);if(!groups.has(date))groups.set(date,[]);groups.get(date).push(p);});
  const selectedSupervisorIds=[...document.querySelectorAll('#airlineSupervisorOptions input:checked')].map(o=>o.value);
  const selectedSupervisors=airlineSupervisors.filter(x=>selectedSupervisorIds.includes(String(x.id)));
- const datedReturns=[...groups.keys()].filter(d=>/^\\d{4}-\\d{2}-\\d{2}$/.test(d)).sort();
- const supervisorReturnDate=datedReturns.length?datedReturns[datedReturns.length-1]:null;
  const p=programOf(list[0]),safeTrip=airlineFileSafe(p?.title||'AIR'),fileDate=new Date().toISOString().slice(0,10);
+ const sortedGroups=[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
+ const supervisorAssignments=await chooseSupervisorAssignments(selectedSupervisors,sortedGroups);
+ if(supervisorAssignments===null)return;
  if(!confirm('سيتم إنشاء '+groups.size+' ملف Excel مستقل حسب تاريخ العودة:\n\n'+[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([d,items])=>(d==='بدون-تاريخ-عودة'?'تاريخ العودة غير محدد':airlineDate(d))+' — '+items.length+' معتمر').join('\n')+'\n\nسيتم جمع الملفات داخل ملف ZIP واحد. متابعة؟'))return;
  try{
   const template=await fetch('airline_template.xlsx',{cache:'no-store'});if(!template.ok)throw Error('تعذر الوصول إلى قالب شركة الطيران');
@@ -88,7 +108,7 @@ async function exportAirlineExcel(){
   for(const [returnDate,people] of [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0]))){
    const rows=people.map((person,i)=>({person,row:(()=>{const nm=airlineNameParts(person);return {FirstName:nm.first,LastName:nm.last,Gender:airlineGender(person),DOB:airlineDate(person.birth_date),Nationality:airlineNationality(person),PassportNumber:String(person.passport_number||'').toUpperCase(),PassportExpiry:airlineDate(person.passport_expiry)}})()}));
    const known=new Set(rows.map(x=>x.row.PassportNumber).filter(Boolean));
-   if(returnDate===supervisorReturnDate){selectedSupervisors.forEach(person=>{const nm=airlineNameParts(person),row={FirstName:nm.first,LastName:nm.last,Gender:airlineGender(person),DOB:airlineDate(person.birth_date),Nationality:airlineNationality(person),PassportNumber:String(person.passport_number||'').toUpperCase(),PassportExpiry:airlineDate(person.passport_expiry)};if(row.PassportNumber&&known.has(row.PassportNumber))return;if(row.PassportNumber)known.add(row.PassportNumber);rows.push({person,row});});}
+   {selectedSupervisors.filter(person=>supervisorAssignments[String(person.id)]===returnDate).forEach(person=>{const nm=airlineNameParts(person),row={FirstName:nm.first,LastName:nm.last,Gender:airlineGender(person),DOB:airlineDate(person.birth_date),Nationality:airlineNationality(person),PassportNumber:String(person.passport_number||'').toUpperCase(),PassportExpiry:airlineDate(person.passport_expiry)};if(row.PassportNumber&&known.has(row.PassportNumber))return;if(row.PassportNumber)known.add(row.PassportNumber);rows.push({person,row});});}
    rows.forEach((x,i)=>{const r=x.row,miss=[];if(!r.FirstName||!r.LastName)miss.push('الاسم الإنكليزي');if(!r.Gender)miss.push('الجنس');if(!r.DOB)miss.push('تاريخ الميلاد');if(!r.PassportNumber)miss.push('رقم الجواز');if(!r.PassportExpiry)miss.push('انتهاء الجواز');if(miss.length)missingAll.push((x.person.full_name||x.person.display_name||'مسافر')+' ('+(returnDate==='بدون-تاريخ-عودة'?'غير محدد':airlineDate(returnDate))+'): '+miss.join('، '));});
    const wb=XLSX.read(templateBytes,{type:'array',cellDates:true}),ws=wb.Sheets[wb.SheetNames[0]];
    const range=XLSX.utils.decode_range(ws['!ref']||'A1:G2');
