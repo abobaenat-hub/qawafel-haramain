@@ -316,10 +316,14 @@ function renderGroupPilgrims(){
    const pid=bookingProgramId(p.booking_id);
    if(!linkedProgramIds.includes(pid))return false;
    if(selectedAgreements.length){
-     const linked=new Set(AS.filter(x=>x.pilgrim_id===p.id&&x.program_id===pid).map(x=>x.agreement_id));
-     const applicableAgreements=selectedAgreements.filter(aid=>AGP.some(x=>x.agreement_id===aid&&x.program_id===pid));
-     const fullyLinked=applicableAgreements.length>0&&applicableAgreements.every(aid=>linked.has(aid));
-     if(fullyLinked)return false;
+     // اخفِ المعتمر بمجرد وجود ربط سابق مع أي اتفاقية محددة لهذه القائمة.
+     // بذلك تبقى في القائمة الأسماء التي لم تُربط بعد بالاتفاقية المختارة.
+     const alreadyLinked=AS.some(x=>
+       x.pilgrim_id===p.id &&
+       x.program_id===pid &&
+       selectedAgreements.includes(x.agreement_id)
+     );
+     if(alreadyLinked)return false;
    }
    return !q||[p.full_name,p.passport_number,p.profile_code,packageNameForPilgrim(p)].join(' ').toLowerCase().includes(q);
  });
