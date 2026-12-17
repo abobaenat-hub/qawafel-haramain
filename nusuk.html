@@ -166,9 +166,16 @@ window.prepareGroupByHotel=async hotel=>{
  if(!files){showToast('لم نتمكن من تنزيل أي صورة. تحقق من صور المعتمرين ثم حاول مجدداً.');return;}
  try{
   const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:5}},meta=>showToast('جاري ضغط المجموعة… '+Math.round(meta.percent)+'%'));
-  const url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download='قوافل_الحرمين_'+safePart(hotel)+'_ملفات_المعتمرين.zip';
-  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),120000);
+  const zipName='قوافل_الحرمين_'+safePart(hotel)+'_ملفات_المعتمرين.zip';
+  let destination=await getHotelFolder(hotel);
+  if(!destination||!(await ensureFolderPermission(destination))){
+   destination=await pickHotelFolder(hotel);
+  }
+  if(!destination)throw Error('لم يتم تحديد مجلد حفظ لهذه المجموعة.');
+  const zipFile=await destination.getFileHandle(zipName,{create:true});
+  const writer=await zipFile.createWritable();
+  await writer.write(blob);
+  await writer.close();
   try{await db.rpc('log_audit_event',{p_action:'download_nusuk_group_zip',p_entity_type:'program_group',p_entity_id:$('tripSelect').value,p_entity_label:hotel,p_details:{pilgrims:items.length,files,successful:done,with_errors:failed},p_page:'nusuk.html'})}catch(e){}
   showToast('تم تنزيل ملف المجموعة بنجاح: '+files+' صورة داخل ZIP واحد. المعتمرون دون أخطاء: '+done+'، وبملفات ناقصة: '+failed+'.');
  }catch(e){showToast('تعذر إنشاء الملف المضغوط: '+(e?.message||e));}
