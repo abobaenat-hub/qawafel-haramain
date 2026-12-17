@@ -94,7 +94,7 @@
 </section>
 </main>
 
-<div id="agreementMessageModal" class="candidate hide"><div class="candidate-card" style="width:min(720px,100%)"><div class="toolbar" style="justify-content:space-between"><h3 style="margin:0;color:var(--n)">📋 رسالة الاتفاقية</h3><button class="btn gray" type="button" id="closeAgreementMessage">إغلاق</button></div><div class="field" style="margin-top:10px"><label for="agreementGroupNumber">رقم المجموعة (تدخله أنت)</label><input id="agreementGroupNumber" type="text" placeholder="اكتب رقم المجموعة"></div><textarea id="agreementMessageText" readonly style="margin-top:10px;min-height:390px;line-height:1.9;direction:rtl"></textarea><div class="toolbar" style="margin-top:10px"><button class="btn primary" type="button" id="copyAgreementMessage">نسخ الرسالة</button></div></div></div>
+<div id="agreementMessageModal" class="candidate hide"><div class="candidate-card" style="width:min(720px,100%)"><div class="toolbar" style="justify-content:space-between"><h3 style="margin:0;color:var(--n)">📋 رسائل الفنادق حسب ربط المعتمرين</h3><button class="btn gray" type="button" id="closeAgreementMessage">إغلاق</button></div><div class="field" style="margin-top:10px"><label for="agreementGroupNumber">رقم المجموعة (تدخله أنت)</label><input id="agreementGroupNumber" type="text" placeholder="اكتب رقم المجموعة"></div><div class="field" style="margin-top:10px"><label for="agreementMessageChoice">اختر رسالة فندق مكة</label><select id="agreementMessageChoice"></select></div><div id="agreementMessageHint" class="notice" style="margin-top:8px">تُنشأ الرسائل من اتفاقيات مكة المرتبط بها المعتمرون فعلياً، وتُدرج اتفاقية المدينة المشتركة للرحلة.</div><textarea id="agreementMessageText" readonly style="margin-top:10px;min-height:390px;line-height:1.9;direction:rtl"></textarea><div class="toolbar" style="margin-top:10px"><button class="btn primary" type="button" id="copyAgreementMessage">نسخ الرسالة الحالية</button></div></div></div>
 
 <div id="candidateModal" class="candidate hide"><div class="candidate-card"><div class="toolbar" style="justify-content:space-between"><h3 style="margin:0;color:var(--n)">اختيار معتمر للخانة <span id="slotLabel"></span></h3><button class="btn gray" onclick="closeCandidate()">إغلاق</button></div><div class="notice" style="margin-top:10px">تظهر هنا المعتمرون الذين لم يتم ترحيلهم إلى الفيزا بعد. اختيار المعتمر يحجز الخانة فقط، ولا يعتبره مرحّلًا. الترحيل يتم لاحقًا من زر «ترحيل إلى الفيزا».</div><input id="candidateSearch" style="margin-top:10px" placeholder="بحث بالاسم أو الجواز أو رمز الملف"><div id="candidateList" class="candidate-list"></div></div></div>
 
@@ -121,7 +121,7 @@ async function auth(){
 async function load(){
   // حمّل الرحلات أولاً حتى تظهر خياراتها فوراً، ولا تبقى الواجهة على رسالة الانتظار
   // بسبب بطء أي استعلام آخر في بيانات الاتفاقيات.
-  const tripQuery=db.from('programs').select('id,title,departure_date,status,travel_type').order('departure_date',{ascending:false});
+  const tripQuery=db.from('programs').select('id,title,departure_date,return_date,status,travel_type').order('departure_date',{ascending:false});
   const rr=await Promise.race([
     tripQuery,
     new Promise(resolve=>setTimeout(()=>resolve({error:{message:'انتهت مهلة الاتصال بقاعدة البيانات بعد 12 ثانية. تحقق من اتصال الإنترنت أو جلسة الدخول ثم اضغط تحديث.'},data:null}),12000))
@@ -346,22 +346,40 @@ function updateGroupAgreementInfoOnly(){
  const ids=[['groupMadinahAgreement','groupMadinahInfo'],['groupMakkahAgreement','groupMakkahInfo']];
  ids.forEach(([sid,iid])=>{const el=$(sid),info=$(iid);if(!el||!info)return;const a=A.find(x=>x.id===el.value);info.textContent=a?'السعة: '+(a.capacity||0)+' | المستخدم: '+globalAssigned(a.id).length+' | المتبقي: '+remaining(a):'';});
 }
-function buildAgreementMessage(){
- const mdId=$('groupMadinahAgreement')?.value||'',mkId=$('groupMakkahAgreement')?.value||'';
- const md=A.find(a=>a.id===mdId),mk=A.find(a=>a.id===mkId);
+function getAgreementMessageGroups(){
  const selectedPrograms=new Set(selectedLinkProgramIds||[]);
- const idsForAgreement=a=>new Set(AS.filter(x=>x.agreement_id===a?.id&&(!selectedPrograms.size||selectedPrograms.has(x.program_id))).map(x=>x.pilgrim_id));
- const mdIds=idsForAgreement(md),mkIds=idsForAgreement(mk);
- let pilgrimIds;
- if(md&&mk)pilgrimIds=[...mdIds].filter(id=>mkIds.has(id));
- else pilgrimIds=[...(md?mdIds:mkIds)];
- const date=v=>v?new Date(v+'T00:00:00').toLocaleDateString('en-GB'):'';
- const trips=(PROGRAMS||[]).filter(p=>selectedPrograms.has(p.id));
- const transport=p=>['جو','air'].includes(String(p.travel_type||'').toLowerCase())?'طيران':(['بر','ground'].includes(String(p.travel_type||'').toLowerCase())?'بر':'');
- const tripLine=field=>[...new Set(trips.map(p=>[date(p[field]),transport(p)].filter(Boolean).join(' — ')).filter(Boolean))].join('، ');
+ const byKey=new Map();
+ (AS||[]).forEach(x=>{
+   if(!x?.program_id||!x?.pilgrim_id||(selectedPrograms.size&&!selectedPrograms.has(x.program_id)))return;
+   const agreement=A.find(a=>a.id===x.agreement_id);
+   if(!agreement||agreement.agreement_kind!=='hotel'||agreement.city!=='makkah')return;
+   const key=x.program_id+'|'+agreement.id;
+   if(!byKey.has(key))byKey.set(key,{programId:x.program_id,makkah:agreement,pilgrimIds:new Set()});
+   byKey.get(key).pilgrimIds.add(x.pilgrim_id);
+ });
+ return [...byKey.values()].map(group=>{
+   const mdIds=new Set((AS||[]).filter(x=>x.program_id===group.programId&&group.pilgrimIds.has(x.pilgrim_id)).map(x=>{
+     const a=A.find(v=>v.id===x.agreement_id);
+     return a?.agreement_kind==='hotel'&&a.city==='madinah'?a.id:null;
+   }).filter(Boolean));
+   group.madinah=mdIds.size===1?A.find(a=>a.id===[...mdIds][0]):null;
+   group.madinahAmbiguous=mdIds.size>1;
+   group.program=PROGRAMS.find(p=>p.id===group.programId)||null;
+   return group;
+ }).sort((a,b)=>{
+   const d=String(a.program?.departure_date||'').localeCompare(String(b.program?.departure_date||''));
+   return d||String(a.makkah.hotel_name||'').localeCompare(String(b.makkah.hotel_name||''),'ar');
+ });
+}
+function buildAgreementMessage(group){
+ if(!group)return 'لا توجد اتفاقيات مكة مرتبطة بمعتمرين ضمن الرحلات المحددة.';
+ const date=v=>v?new Date(String(v).slice(0,10)+'T00:00:00').toLocaleDateString('en-GB'):'';
+ const transport=p=>['جو','air'].includes(String(p?.travel_type||'').toLowerCase())?'طيران':(['بر','ground'].includes(String(p?.travel_type||'').toLowerCase())?'بر':'');
+ const mk=group.makkah,md=group.madinah,p=group.program;
+ const cityWarning=group.madinahAmbiguous?'\nتنبيه: يوجد أكثر من اتفاقية مدينة مرتبطة بمعتمري هذه الاتفاقية؛ يرجى مراجعة الربط.':'';
  return `رقم المجموعة: ${$('agreementGroupNumber')?.value?.trim()||''}
 
-عدد المعتمرين: ${pilgrimIds.length}
+عدد المعتمرين: ${group.pilgrimIds.size}
 
 الجنسية: العراق
 
@@ -370,27 +388,40 @@ function buildAgreementMessage(){
 تاريخ الخروج: ${date(mk?.check_out)}
 رقم الاتفاقية: ${mk?.agreement_number||''}
 
-اسم فندق المدينة: ${md?.hotel_name||''}
+اسم فندق المدينة: ${md?.hotel_name||(group.madinahAmbiguous?'توجد عدة اتفاقيات مدينة':'')}
 تاريخ الدخول: ${date(md?.check_in)}
 تاريخ الخروج: ${date(md?.check_out)}
 رقم الاتفاقية: ${md?.agreement_number||''}
 
 تاريخ الوصول ونوع الرحلة:
-التاريخ: ${tripLine('departure_date')}
+التاريخ: ${date(p?.departure_date)}${transport(p)?' — '+transport(p):''}
 
 تاريخ المغادرة ونوع الرحلة:
-التاريخ: ${tripLine('return_date')}
+التاريخ: ${date(p?.return_date)}${transport(p)?' — '+transport(p):''}${cityWarning}
 `;
 }
+function refreshAgreementMessageText(){
+ const groups=getAgreementMessageGroups(),choice=$('agreementMessageChoice');
+ if(!choice)return;
+ const current=choice.value;
+ choice.innerHTML=groups.map((g,i)=>{
+   const p=g.program?.title||'رحلة غير معروفة';
+   const label=p+' — '+(g.makkah.hotel_name||'فندق مكة')+' — اتفاقية '+(g.makkah.agreement_number||'—')+' ('+g.pilgrimIds.size+' معتمر)';
+   return '<option value="'+i+'">'+esc(label)+'</option>';
+ }).join('');
+ if(groups.length&&groups.some((g,i)=>String(i)===current))choice.value=current;
+ $('agreementMessageText').value=groups.length?buildAgreementMessage(groups[Number(choice.value)||0]):'لا توجد اتفاقيات مكة مرتبطة بمعتمرين في الرحلات المحددة. اربط المعتمرين باتفاقيات الفنادق أولاً.';
+ $('agreementMessageHint').textContent=groups.length?'عدد الرسائل: '+groups.length+' — كل رسالة مستقلة حسب اتفاقية مكة والرحلة، مع بيانات اتفاقية المدينة المرتبطة بمعتمريها.':'لا توجد رسائل جاهزة حالياً.';
+}
 function openAgreementMessage(){
- const t=$('agreementMessageText'); if(!t)return;
- t.value=buildAgreementMessage();$('agreementMessageModal').classList.remove('hide');
+ refreshAgreementMessageText();
+ $('agreementMessageModal').classList.remove('hide');
 }
 function closeAgreementMessage(){$('agreementMessageModal')?.classList.add('hide');}
 async function copyAgreementMessage(){
  const t=$('agreementMessageText'); if(!t)return;
  try{await navigator.clipboard.writeText(t.value);}catch(e){t.select();document.execCommand('copy');}
- toast('تم نسخ رسالة الاتفاقية ✅');
+ toast('تم نسخ الرسالة الحالية ✅');
 }
 async function saveGroupAssignments(){
  const btn=$('saveGroupAssignments'),feedback=$('linkMsg');
@@ -603,7 +634,7 @@ async function start(){
   setupGroupPilgrimDragSelection();
   $('toggleAddAgreement').onclick=()=>{$('addAgreementBody').classList.toggle('hide');};$('kind').onchange=toggleHotelFields;$('search').oninput=render;$('filter').onchange=render;$('groupMadinahAgreement').onchange=()=>{renderGroupPilgrims();updateGroupAgreementInfo();};$('groupMakkahAgreement').onchange=()=>{renderGroupPilgrims();updateGroupAgreementInfo();};$('groupPilgrimSearch').oninput=renderGroupPilgrims;$('groupPilgrimList').addEventListener('change',updateGroupSelectionInfo);$('groupSelectAll').onclick=()=>{document.querySelectorAll('#groupPilgrimList input[type="checkbox"]:not(:disabled)').forEach(x=>x.checked=true);updateGroupSelectionInfo();};$('groupClearAll').onclick=()=>{document.querySelectorAll('#groupPilgrimList input[type="checkbox"]').forEach(x=>x.checked=false);updateGroupSelectionInfo();};$('saveGroupAssignments').onclick=saveGroupAssignments;
  $('groupProgramSelect').onchange=(e)=>{const t=e.target;if(t?.type!=='checkbox')return;selectedLinkProgramIds=Array.from($('groupProgramSelect').querySelectorAll('input[type="checkbox"]:checked')).map(x=>x.value);$('groupMadinahAgreement').value='';$('groupMakkahAgreement').value='';$('groupPilgrimSearch').value='';renderPilgrimLinker();};
- $('showAgreementMessage').onclick=openAgreementMessage;$('agreementGroupNumber').oninput=()=>{if(!$('agreementMessageModal').classList.contains('hide'))$('agreementMessageText').value=buildAgreementMessage();};$('cancelEditAgreement').onclick=resetAgreementForm;
+ $('showAgreementMessage').onclick=openAgreementMessage;$('agreementGroupNumber').oninput=()=>{if(!$('agreementMessageModal').classList.contains('hide'))refreshAgreementMessageText();};$('agreementMessageChoice').onchange=refreshAgreementMessageText;$('cancelEditAgreement').onclick=resetAgreementForm;
  $('closeAgreementMessage').onclick=closeAgreementMessage;
  $('copyAgreementMessage').onclick=copyAgreementMessage;
  $('add').onclick=addAgreement;$('refresh').onclick=load;$('logout').onclick=async()=>{await db.auth.signOut();location.href='./index.html'};
