@@ -101,7 +101,7 @@
 <script>
 const U='https://ymjkzvdjpuuxkcgkmbtc.supabase.co',K='sb_publishable_PIYJ3bv6D5gWl3nXyot3Qg__gZKtexJ';
 const db=window.supabase.createClient(U,K);
-let A=[],AS=[],P=[],PROGRAMS=[],BOOKING_PROGRAMS={},BOOKING_PACKAGES={},PACKAGES=[],AGP=[],selectedProgramIds=[],selectedProgram=null,selectedAgreement=null,selectedSlot=null,selectedLinkProgramIds=[];
+let A=[],AS=[],P=[],PROGRAMS=[],ARCHIVE_SUPERVISORS=[],BOOKING_PROGRAMS={},BOOKING_PACKAGES={},PACKAGES=[],AGP=[],selectedProgramIds=[],selectedProgram=null,selectedAgreement=null,selectedSlot=null,selectedLinkProgramIds=[];
 
 const $=id=>document.getElementById(id);
 function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
@@ -135,15 +135,16 @@ async function load(){
   PROGRAMS=rr.data||[];
   if(!PROGRAMS.length){$('groupProgramSelect').innerHTML='<div class="notice">تم الاتصال بقاعدة البيانات، لكن لم تُرجع قائمة الرحلات أي سجلات.</div>';}
   else { renderPilgrimLinker(); }
-  const [ar,sr,br,pr,agr,pkr]=await Promise.all([
+  const [ar,sr,br,pr,agr,pkr,archive]=await Promise.all([
     db.from('travel_agreements').select('*').is('archived_at',null).order('created_at',{ascending:false}),
     db.from('travel_agreement_assignments').select('*').order('slot_number'),
     db.from('bookings').select('id,program_id,package_id'),
     db.from('pilgrims').select('id,full_name,passport_number,profile_code,visa_status,visa_transferred_at,booking_id').order('created_at',{ascending:false}),
     db.from('travel_agreement_programs').select('agreement_id,program_id').order('created_at',{ascending:true}),
-    db.from('program_packages').select('id,program_id,name,active').order('created_at',{ascending:true})
+    db.from('program_packages').select('id,program_id,name,active').order('created_at',{ascending:true}),
+    db.from('pilgrim_archive').select('id,full_name,phone').or('full_name.ilike.%عبد%كريم%قاسم%,full_name.ilike.%عبد%العزيز%احمد%راضي%').order('full_name')
   ]);
-  const errors=[ar,sr,br,pr,agr,pkr].filter(x=>x.error);
+  const errors=[ar,sr,br,pr,agr,pkr,archive].filter(x=>x.error);
   if(errors.length){
     const message=errors.map(x=>x.error.message).join(' | ');
     toast('تعذر تحميل بيانات إدارة الاتفاقيات: '+message,false);
@@ -153,6 +154,7 @@ async function load(){
   }
   A=ar.data||[];
   AS=sr.data||[];
+  ARCHIVE_SUPERVISORS=archive.data||[];
   BOOKING_PROGRAMS=Object.fromEntries((br.data||[]).map(x=>[x.id,x.program_id]));
   BOOKING_PACKAGES=Object.fromEntries((br.data||[]).map(x=>[x.id,x.package_id]));
   P=pr.data||[];
@@ -532,7 +534,7 @@ function openAgreement(id){
  const a=A.find(x=>x.id===id);if(!a)return;selectedAgreement=id;
  const batch=visaTransferCandidates(a.id);
  const box=document.createElement('div');box.className='card';box.id='agreementDetail';
- box.innerHTML=`<div class="detail"><div class="toolbar" style="justify-content:space-between"><div><b style="color:var(--n);font-size:15px">${kindLabel(a.agreement_kind)} — ${esc(a.agreement_number)}</b><div style="font-size:10px;color:var(--muted);margin-top:4px">${cityLabel(a.city)} ${a.hotel_name?'— '+esc(a.hotel_name):''}</div></div><div class="toolbar"><button class="btn orange" onclick="transferAgreementBatch('${a.id}')" ${batch.eligible.length?'':'disabled'}>ترحيل جماعي إلى الفيزا (${batch.eligible.length})</button><button class="btn gray" onclick="document.getElementById('agreementDetail')?.remove()">إغلاق</button></div></div><div class="notice" style="margin-top:10px">السعة: <b>${a.capacity}</b> | المستخدم إجمالاً: <b>${globalAssigned(a.id).length}</b> | مستخدم في هذه الرحلة: <b>${assigned(a.id,selectedProgram).length}</b> | المتبقي إجمالاً: <b>${remaining(a)}</b>. الترحيل الجماعي يشمل المعتمرين غير المرحّلين الذين اكتمل ربط اتفاقيتي مكة والمدينة لديهم. ${batch.skipped?'غير المؤهلين حالياً: <b>'+batch.skipped+'</b>.':''}</div><div class="slots">${slotHtml(a)}</div><div class="detail" style="margin-top:12px"><b>إضافة إشغال غير معتمر</b><div class="notice" style="margin:7px 0">لإضافة مشرف أو معتمر خارجي إلى هذه الاتفاقية، سيحجز النظام له خانة سرير ويخصمها من المتاح، دون إضافته إلى قائمة المعتمرين أو الفيزا.</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px"><label>نوع الإشغال<select id="occupantType" style="width:100%;padding:9px"><option value="supervisor">مشرف</option><option value="external">معتمر خارجي</option></select></label><label>الاسم<input id="occupantName" type="text" placeholder="الاسم الكامل" style="width:100%;padding:9px"></label><label>رقم الهاتف<input id="occupantPhone" type="text" placeholder="اختياري" style="width:100%;padding:9px"></label></div><label style="display:block;margin-top:8px">ملاحظات<input id="occupantNotes" type="text" placeholder="ملاحظات اختيارية" style="width:100%;padding:9px"></label><button class="btn green" style="margin-top:9px" onclick="addAgreementOccupant('${a.id}')">+ حجز سرير لهذا الشخص</button></div></div>`;
+ box.innerHTML=`<div class="detail"><div class="toolbar" style="justify-content:space-between"><div><b style="color:var(--n);font-size:15px">${kindLabel(a.agreement_kind)} — ${esc(a.agreement_number)}</b><div style="font-size:10px;color:var(--muted);margin-top:4px">${cityLabel(a.city)} ${a.hotel_name?'— '+esc(a.hotel_name):''}</div></div><div class="toolbar"><button class="btn orange" onclick="transferAgreementBatch('${a.id}')" ${batch.eligible.length?'':'disabled'}>ترحيل جماعي إلى الفيزا (${batch.eligible.length})</button><button class="btn gray" onclick="document.getElementById('agreementDetail')?.remove()">إغلاق</button></div></div><div class="notice" style="margin-top:10px">السعة: <b>${a.capacity}</b> | المستخدم إجمالاً: <b>${globalAssigned(a.id).length}</b> | مستخدم في هذه الرحلة: <b>${assigned(a.id,selectedProgram).length}</b> | المتبقي إجمالاً: <b>${remaining(a)}</b>. الترحيل الجماعي يشمل المعتمرين غير المرحّلين الذين اكتمل ربط اتفاقيتي مكة والمدينة لديهم. ${batch.skipped?'غير المؤهلين حالياً: <b>'+batch.skipped+'</b>.':''}</div><div class="slots">${slotHtml(a)}</div><div class="detail" style="margin-top:12px"><b>إضافة إشغال غير معتمر</b><div class="notice" style="margin:7px 0">لإضافة مشرف أو معتمر خارجي إلى هذه الاتفاقية، سيحجز النظام له خانة سرير ويخصمها من المتاح، دون إضافته إلى قائمة المعتمرين أو الفيزا.</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px"><label>نوع الإشغال<select id="occupantType" style="width:100%;padding:9px" onchange="syncAgreementOccupantFields()"><option value="supervisor">مشرف</option><option value="external">معتمر خارجي</option></select></label><label id="occupantSupervisorWrap">اختر المشرف من الأرشيف<select id="occupantSupervisor" style="width:100%;padding:9px"><option value="">اختر المشرف...</option>${ARCHIVE_SUPERVISORS.map(x=>`<option value="${x.id}">${esc(x.full_name)}</option>`).join('')}</select></label><label id="occupantExternalWrap" style="display:none">اسم المعتمر الخارجي<input id="occupantName" type="text" placeholder="الاسم الكامل" style="width:100%;padding:9px"></label><label>رقم الهاتف<input id="occupantPhone" type="text" placeholder="اختياري" style="width:100%;padding:9px"></label></div><label style="display:block;margin-top:8px">ملاحظات<input id="occupantNotes" type="text" placeholder="ملاحظات اختيارية" style="width:100%;padding:9px"></label><button class="btn green" style="margin-top:9px" onclick="addAgreementOccupant('${a.id}')">+ حجز سرير لهذا الشخص</button></div></div>`;
  const main=document.querySelector('.wrap');main.insertBefore(box,main.children[3]||null);
  box.scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -604,24 +606,24 @@ function renderCandidates(){
  const list=P.filter(p=>!p.visa_transferred_at&&p.program_id===selectedProgram&&!already.has(p.id)&&(!q||[p.full_name,p.passport_number,p.profile_code].join(' ').toLowerCase().includes(q)));
  $('candidateList').innerHTML=list.map(p=>`<div class="candidate-item"><div><b>${esc(p.full_name)}</b><small>${esc(p.passport_number||'—')} · ${esc(p.profile_code||'—')} · حالة الفيزا: ${esc(p.visa_status||'pending')}</small></div><button class="btn green" onclick="assignCandidate('${p.id}')">اختيار</button></div>`).join('')||'<div style="text-align:center;color:var(--muted);padding:20px">لا يوجد معتمرون غير مرحّلين متاحون لهذه الخانة.</div>';
 }
+function syncAgreementOccupantFields(){const type=$('occupantType')?.value||'supervisor';const isSupervisor=type==='supervisor';if($('occupantSupervisorWrap'))$('occupantSupervisorWrap').style.display=isSupervisor?'':'none';if($('occupantExternalWrap'))$('occupantExternalWrap').style.display=isSupervisor?'none':'';if(isSupervisor&&$('occupantName'))$('occupantName').value='';}
 async function addAgreementOccupant(agreementId){
  const a=A.find(x=>x.id===agreementId);if(!a)return;
- const programId=getSelectedAgreementProgramId();
- if(!programId){toast('اختر الرحلة أولاً من محدد الرحلة أعلى الصفحة.',false);return;}
+ const programId=getSelectedAgreementProgramId();if(!programId){toast('اختر الرحلة أولاً من محدد الرحلة أعلى الصفحة.',false);return;}
  if(remaining(a)<=0){toast('لا توجد أسرة متبقية في هذه الاتفاقية.',false);return;}
- const type=$('occupantType')?.value||'supervisor';
- const name=($('occupantName')?.value||'').trim();
- const phone=($('occupantPhone')?.value||'').trim();
- const notes=($('occupantNotes')?.value||'').trim();
- if(!name){toast('اكتب اسم الشخص أولاً.',false);$('occupantName')?.focus();return;}
- const used=new Set(globalAssigned(a.id).map(x=>Number(x.slot_number)));
- let slot=1;while(used.has(slot))slot++;
+ const type=$('occupantType')?.value||'supervisor',archiveId=type==='supervisor'?($('occupantSupervisor')?.value||''):null;
+ const supervisor=archiveId?ARCHIVE_SUPERVISORS.find(x=>x.id===archiveId):null;
+ const name=type==='supervisor'?(supervisor?.full_name||''):($('occupantName')?.value||'').trim();
+ const phone=($('occupantPhone')?.value||'').trim()||(supervisor?.phone||''),notes=($('occupantNotes')?.value||'').trim();
+ if(type==='supervisor'&&!supervisor){toast('اختر المشرف من القائمة أولاً.',false);$('occupantSupervisor')?.focus();return;}
+ if(type==='external'&&!name){toast('اكتب اسم المعتمر الخارجي أولاً.',false);$('occupantName')?.focus();return;}
+ if(archiveId&&AS.some(x=>x.agreement_id===a.id&&x.program_id===programId&&x.occupant_archive_id===archiveId)){toast('هذا المشرف مرتبط بهذه الاتفاقية في الرحلة نفسها بالفعل.',false);return;}
+ const used=new Set(globalAssigned(a.id).map(x=>Number(x.slot_number)));let slot=1;while(used.has(slot))slot++;
  if(slot>(Number(a.capacity)||0)){toast('لا توجد خانة سرير متاحة.',false);return;}
- const btn=document.querySelector('#agreementDetail button[onclick^="addAgreementOccupant"]');
- if(btn){btn.disabled=true;btn.textContent='جارٍ حجز السرير...';}
- const r=await db.from('travel_agreement_assignments').insert({agreement_id:a.id,pilgrim_id:null,occupant_type:type,occupant_name:name,occupant_phone:phone||null,occupant_notes:notes||null,program_id:programId,slot_number:slot,travel_type:agreementTravelType(programId),status:'reserved'});
+ const btn=document.querySelector('#agreementDetail button[onclick^="addAgreementOccupant"]');if(btn){btn.disabled=true;btn.textContent='جارٍ حجز السرير...';}
+ const r=await db.from('travel_agreement_assignments').insert({agreement_id:a.id,pilgrim_id:null,occupant_type:type,occupant_archive_id:archiveId,occupant_name:name,occupant_phone:phone||null,occupant_notes:notes||null,program_id:programId,slot_number:slot,travel_type:agreementTravelType(programId),status:'reserved'});
  if(r.error){toast('تعذر حجز السرير: '+r.error.message,false);if(btn){btn.disabled=false;btn.textContent='+ حجز سرير لهذا الشخص';}return;}
- await load();document.getElementById('agreementDetail')?.remove();openAgreement(a.id);toast('تم حجز سرير لـ '+name+' واحتسابه من سعة الاتفاقية ✅');
+ await load();document.getElementById('agreementDetail')?.remove();openAgreement(a.id);toast('تم ربط '+(type==='supervisor'?'المشرف ':'المعتمر الخارجي ')+name+' بالاتفاقية وحجز سرير له واحتسابه من السعة ✅');
 }
 async function assignCandidate(pid){
  selectedProgram=getSelectedProgramId();
