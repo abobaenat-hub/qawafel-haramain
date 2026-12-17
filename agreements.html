@@ -198,6 +198,7 @@ function updateProgramInfo(){
  $('programInfo').innerHTML=selected.length?'<b>تم اختيار '+selected.length+' رحلة</b><br><span style="font-size:9px">'+selected.map(x=>esc(programLabel(x))).join(' | ')+'</span><br><span style="font-size:9px">'+(p?'يمكن الآن العمل على هذه الرحلة.':'عند اختيار أكثر من رحلة، ربط الاتفاقية يشملها كلها. لإدارة خانات المعتمرين يجب اختيار رحلة واحدة فقط.')+'</span>':'اختر رحلة منشورة واحدة أو أكثر. الاتفاقية سترتبط بكل الرحلات المختارة.';
 }
 function getSelectedProgramId(){ return selectedLinkProgramIds.length===1?selectedLinkProgramIds[0]:null; }
+function getSelectedAgreementProgramId(){return selectedProgramIds.length===1?selectedProgramIds[0]:null;}
 function selectPrograms(){
  selectedProgramIds=Array.from($('agreementProgramSelect').querySelectorAll('input[type="checkbox"]:checked')).map(o=>o.value).filter(Boolean);
  selectedProgram=selectedProgramIds.length===1?selectedProgramIds[0]:null;
@@ -507,7 +508,7 @@ async function toggleAgreement(id,wasActive){
  if(r.error){toast(r.error.message,false);return;}await load();
 }
 function visaTransferCandidates(agreementId){
- const programId=getSelectedProgramId();
+ const programId=getSelectedAgreementProgramId();
  if(!programId)return {eligible:[],skipped:0};
  const linked=assigned(agreementId,programId).filter(x=>x.status!=='transferred');
  const unique=[...new Set(linked.map(x=>x.pilgrim_id))];
@@ -522,7 +523,7 @@ function visaTransferCandidates(agreementId){
  return {eligible,skipped:unique.length-eligible.length};
 }
 function openAgreement(id){
- selectedProgram=getSelectedProgramId();
+ selectedProgram=getSelectedAgreementProgramId();
  const a=A.find(x=>x.id===id);if(!a)return;selectedAgreement=id;
  const batch=visaTransferCandidates(a.id);
  const box=document.createElement('div');box.className='card';box.id='agreementDetail';
@@ -531,7 +532,7 @@ function openAgreement(id){
  box.scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function transferAgreementBatch(agreementId){
- selectedProgram=getSelectedProgramId();
+ selectedProgram=getSelectedAgreementProgramId();
  if(!selectedProgram){toast('اختر الرحلة أولاً.',false);return;}
  const a=A.find(x=>x.id===agreementId);if(!a)return;
  const {eligible,skipped}=visaTransferCandidates(agreementId);
@@ -626,7 +627,7 @@ async function removeAssignment(id){
  const a=A.find(z=>z.id===x.agreement_id);await load();document.getElementById('agreementDetail')?.remove();if(a)openAgreement(a.id);
 }
 async function transferOne(id){
- selectedProgram=getSelectedProgramId();
+ selectedProgram=getSelectedAgreementProgramId();
  const x=AS.find(z=>z.id===id);if(!x)return;const p=P.find(z=>z.id===x.pilgrim_id);if(!p)return;
  if(p.visa_transferred_at){toast('هذا المعتمر مرحّل مسبقًا إلى الفيزا.',false);return;}
  const allForPilgrim=AS.filter(z=>z.pilgrim_id===p.id&&z.program_id===selectedProgram);
