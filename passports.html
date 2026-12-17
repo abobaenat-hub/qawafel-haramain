@@ -76,6 +76,8 @@ async function exportAirlineExcel(){
  list.forEach(p=>{const date=airlineReturnDate(p);if(!groups.has(date))groups.set(date,[]);groups.get(date).push(p);});
  const selectedSupervisorIds=[...document.querySelectorAll('#airlineSupervisorOptions input:checked')].map(o=>o.value);
  const selectedSupervisors=airlineSupervisors.filter(x=>selectedSupervisorIds.includes(String(x.id)));
+ const datedReturns=[...groups.keys()].filter(d=>/^\\d{4}-\\d{2}-\\d{2}$/.test(d)).sort();
+ const supervisorReturnDate=datedReturns.length?datedReturns[datedReturns.length-1]:null;
  const p=programOf(list[0]),safeTrip=airlineFileSafe(p?.title||'AIR'),fileDate=new Date().toISOString().slice(0,10);
  if(!confirm('سيتم إنشاء '+groups.size+' ملف Excel مستقل حسب تاريخ العودة:\n\n'+[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([d,items])=>(d==='بدون-تاريخ-عودة'?'تاريخ العودة غير محدد':airlineDate(d))+' — '+items.length+' معتمر').join('\n')+'\n\nسيتم جمع الملفات داخل ملف ZIP واحد. متابعة؟'))return;
  try{
@@ -86,7 +88,7 @@ async function exportAirlineExcel(){
   for(const [returnDate,people] of [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0]))){
    const rows=people.map((person,i)=>({person,row:(()=>{const nm=airlineNameParts(person);return {FirstName:nm.first,LastName:nm.last,Gender:airlineGender(person),DOB:airlineDate(person.birth_date),Nationality:airlineNationality(person),PassportNumber:String(person.passport_number||'').toUpperCase(),PassportExpiry:airlineDate(person.passport_expiry)}})()}));
    const known=new Set(rows.map(x=>x.row.PassportNumber).filter(Boolean));
-   selectedSupervisors.forEach(person=>{const nm=airlineNameParts(person),row={FirstName:nm.first,LastName:nm.last,Gender:airlineGender(person),DOB:airlineDate(person.birth_date),Nationality:airlineNationality(person),PassportNumber:String(person.passport_number||'').toUpperCase(),PassportExpiry:airlineDate(person.passport_expiry)};if(row.PassportNumber&&known.has(row.PassportNumber))return;if(row.PassportNumber)known.add(row.PassportNumber);rows.push({person,row});});
+   if(returnDate===supervisorReturnDate){selectedSupervisors.forEach(person=>{const nm=airlineNameParts(person),row={FirstName:nm.first,LastName:nm.last,Gender:airlineGender(person),DOB:airlineDate(person.birth_date),Nationality:airlineNationality(person),PassportNumber:String(person.passport_number||'').toUpperCase(),PassportExpiry:airlineDate(person.passport_expiry)};if(row.PassportNumber&&known.has(row.PassportNumber))return;if(row.PassportNumber)known.add(row.PassportNumber);rows.push({person,row});});}
    rows.forEach((x,i)=>{const r=x.row,miss=[];if(!r.FirstName||!r.LastName)miss.push('الاسم الإنكليزي');if(!r.Gender)miss.push('الجنس');if(!r.DOB)miss.push('تاريخ الميلاد');if(!r.PassportNumber)miss.push('رقم الجواز');if(!r.PassportExpiry)miss.push('انتهاء الجواز');if(miss.length)missingAll.push((x.person.full_name||x.person.display_name||'مسافر')+' ('+(returnDate==='بدون-تاريخ-عودة'?'غير محدد':airlineDate(returnDate))+'): '+miss.join('، '));});
    const wb=XLSX.read(templateBytes,{type:'array',cellDates:true}),ws=wb.Sheets[wb.SheetNames[0]];
    const range=XLSX.utils.decode_range(ws['!ref']||'A1:G2');
