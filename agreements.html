@@ -240,7 +240,7 @@ function render(){
    const status=a.active===false?'<span class="badge b-red">متوقفة</span>':a.agreement_kind==='hotel'&&rem===0?'<span class="badge b-orange">مكتملة</span>':'<span class="badge b-green">متاحة</span>';
    const linked=agreementProgramsLabel(a.id);
    const linkedHtml=linked.length?linked.map(x=>'<span class="badge b-gray" style="margin:2px">'+esc(x)+'</span>').join(''):'<span class="badge b-gray">غير مرتبطة برحلة</span>';
-   return `<tr class="agreement-row"><td>${kindLabel(a.agreement_kind)}</td><td><b>${esc(a.agreement_number)}</b></td><td>${linkedHtml}</td><td>${cityLabel(a.city)}</td><td>${esc(a.hotel_name||'—')}</td><td>${esc(a.check_in||'—')}</td><td>${esc(a.check_out||'—')}</td><td>${a.capacity??'—'}</td><td>${a.agreement_kind==='hotel'?used:'—'}</td><td>${rem??'—'}</td><td>${status}</td><td><div class="toolbar">${a.agreement_kind==='hotel'?`<button type="button" class="btn primary open-agreement-btn" data-agreement-id="${a.id}">فتح الخانات</button>`:''}<button class="btn red" onclick="event.stopPropagation();toggleAgreement('${a.id}',${a.active!==false})">${a.active===false?'تفعيل':'إيقاف'}</button><button class="btn red agreement-delete-btn" onclick="event.stopPropagation();deleteAgreement('${a.id}')">حذف</button></div></td></tr>`;
+   return `<tr class="agreement-row"><td>${kindLabel(a.agreement_kind)}</td><td><b>${esc(a.agreement_number)}</b></td><td>${linkedHtml}</td><td>${cityLabel(a.city)}</td><td>${esc(a.hotel_name||'—')}</td><td>${esc(a.check_in||'—')}</td><td>${esc(a.check_out||'—')}</td><td>${a.capacity??'—'}</td><td>${a.agreement_kind==='hotel'?used:'—'}</td><td>${rem??'—'}</td><td>${status}</td><td><div class="toolbar">${a.agreement_kind==='hotel'?`<button type="button" class="btn primary open-agreement-btn" data-agreement-id="${a.id}">فتح الخانات</button><button type="button" class="btn gold" onclick="event.stopPropagation();openSingleAgreementMessage('${a.id}')">رسالة الفندق</button>`:''}<button class="btn red" onclick="event.stopPropagation();toggleAgreement('${a.id}',${a.active!==false})">${a.active===false?'تفعيل':'إيقاف'}</button><button class="btn red agreement-delete-btn" onclick="event.stopPropagation();deleteAgreement('${a.id}')">حذف</button></div></td></tr>`;
  }).join('')||'<tr><td colspan="12" style="text-align:center;color:var(--muted)">لا توجد اتفاقيات.</td></tr>';
  document.querySelectorAll('.open-agreement-btn').forEach(btn=>{btn.onclick=e=>{e.preventDefault();e.stopPropagation();openAgreement(btn.dataset.agreementId);};});
 }
@@ -376,6 +376,34 @@ function buildAgreementMessage(){
 التاريخ: ${date(departure)}
 
 `;
+}
+function openSingleAgreementMessage(agreementId){
+ const a=A.find(x=>x.id===agreementId);
+ if(!a||a.agreement_kind!=='hotel'){toast('اختر اتفاقية فندقية صحيحة.',false);return;}
+ const rows=AS.filter(x=>x.agreement_id===a.id);
+ const pilgrimIds=[...new Set(rows.map(x=>x.pilgrim_id))];
+ const date=v=>v?new Date(v+'T00:00:00').toLocaleDateString('en-GB'):'—';
+ const programIds=[...new Set(rows.map(x=>x.program_id))];
+ const tripNames=programIds.map(id=>PROGRAMS.find(p=>p.id===id)).filter(Boolean).map(programLabel);
+ const message=[
+ 'رقم المجموعة:',
+ '',
+ 'عدد المعتمرين: '+pilgrimIds.length,
+ '',
+ 'الجنسية: العراق',
+ '',
+ 'المدينة: '+cityLabel(a.city),
+ 'اسم الفندق: '+(a.hotel_name||''),
+ 'تاريخ الدخول: '+date(a.check_in),
+ 'تاريخ الخروج: '+date(a.check_out),
+ 'رقم الاتفاقية: '+(a.agreement_number||''),
+ '',
+ 'الرحلات المرتبطة:',
+ tripNames.length?tripNames.join('\n'):'—',
+ ''
+ ].join('\n');
+ $('agreementMessageText').value=message;
+ $('agreementMessageModal').classList.remove('hide');
 }
 function openAgreementMessage(){
  const t=$('agreementMessageText'); if(!t)return;
