@@ -549,15 +549,14 @@ function render(){
    if(a!==null&&a<18&&!x.guardian_accompanied&&!x.guardian_authorization_path) missingBy.guardian.push(x);
  });
  const missingTotal=Object.values(missingBy).reduce((n,a)=>n+a.length,0);
+ const currentProgramIds=new Set(PR.filter(pr=>pr.status==='published'&&(!pr.departure_date||pr.departure_date>=today)).map(pr=>pr.id));
  const unreadVisaEvents=(Array.isArray(window.qawafelUnreadVisaEvents)?window.qawafelUnreadVisaEvents:[]).filter(event=>{
-   if(!event.matched_pilgrim_id)return true;
+   if(!event.matched_pilgrim_id)return false;
    const matchedPilgrim=P.find(x=>x.id===event.matched_pilgrim_id);
-   if(!matchedPilgrim?.booking_id)return true;
+   if(!matchedPilgrim?.booking_id)return false;
    const matchedBooking=bookingById.get(matchedPilgrim.booking_id);
-   if(!matchedBooking)return true;
-   const matchedProgram=programById.get(matchedBooking.program_id);
-   if(!matchedProgram)return true;
-   return matchedBooking.status!=='cancelled'&&matchedProgram.status==='published';
+   if(!matchedBooking||matchedBooking.status==='cancelled')return false;
+   return currentProgramIds.has(matchedBooking.program_id);
  });
  const unreadVisaCount=unreadVisaEvents.length;
  const totalAlerts=overdue+docs+pendingVisas.length+missingTotal+unpaidPilgrims.length+unreadVisaCount;
