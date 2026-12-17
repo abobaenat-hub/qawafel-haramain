@@ -506,13 +506,69 @@ async function toggleAgreement(id,wasActive){
  const r=await db.from('travel_agreements').update({active:!wasActive,updated_at:new Date().toISOString()}).eq('id',id);
  if(r.error){toast(r.error.message,false);return;}await load();
 }
+function visaTransferCandidates(agreementId){
+ const programId=getSelectedProgramId();
+ if(!programId)return {eligible:[],skipped:0};
+ const linked=assigned(agreementId,programId).filter(x=>x.status!=='transferred');
+ const unique=[...new Set(linked.map(x=>x.pilgrim_id))];
+ const eligible=[];
+ for(const pid of unique){
+   const p=P.find(x=>x.id===pid);
+   if(!p||p.visa_transferred_at)continue;
+   const own=AS.filter(x=>x.pilgrim_id===pid&&x.program_id===programId);
+   const cities=new Set(own.map(x=>A.find(a=>a.id===x.agreement_id)?.city).filter(Boolean));
+   if(cities.has('madinah')&&cities.has('makkah'))eligible.push({pilgrim:p,assignments:own});
+ }
+ return {eligible,skipped:unique.length-eligible.length};
+}
 function openAgreement(id){
  selectedProgram=getSelectedProgramId();
  const a=A.find(x=>x.id===id);if(!a)return;selectedAgreement=id;
+ const batch=visaTransferCandidates(a.id);
  const box=document.createElement('div');box.className='card';box.id='agreementDetail';
- box.innerHTML=`<div class="detail"><div class="toolbar" style="justify-content:space-between"><div><b style="color:var(--n);font-size:15px">${kindLabel(a.agreement_kind)} — ${esc(a.agreement_number)}</b><div style="font-size:10px;color:var(--muted);margin-top:4px">${cityLabel(a.city)} ${a.hotel_name?'— '+esc(a.hotel_name):''}</div></div><button class="btn gray" onclick="document.getElementById('agreementDetail')?.remove()">إغلاق</button></div><div class="notice" style="margin-top:10px">السعة: <b>${a.capacity}</b> | المستخدم إجمالاً: <b>${globalAssigned(a.id).length}</b> | مستخدم في هذه الرحلة: <b>${assigned(a.id,selectedProgram).length}</b> | المتبقي إجمالاً: <b>${remaining(a)}</b>. اختيار المعتمر يحجز الخانة فقط، أما عداد الترحيل فيتثبت عند تنفيذ «ترحيل إلى الفيزا».</div><div class="slots">${slotHtml(a)}</div></div>`;
+ box.innerHTML=`<div class="detail"><div class="toolbar" style="justify-content:space-between"><div><b style="color:var(--n);font-size:15px">${kindLabel(a.agreement_kind)} — ${esc(a.agreement_number)}</b><div style="font-size:10px;color:var(--muted);margin-top:4px">${cityLabel(a.city)} ${a.hotel_name?'— '+esc(a.hotel_name):''}</div></div><div class="toolbar"><button class="btn orange" onclick="transferAgreementBatch('${a.id}')" ${batch.eligible.length?'':'disabled'}>ترحيل جماعي إلى الفيزا (${batch.eligible.length})</button><button class="btn gray" onclick="document.getElementById('agreementDetail')?.remove()">إغلاق</button></div></div><div class="notice" style="margin-top:10px">السعة: <b>${a.capacity}</b> | المستخدم إجمالاً: <b>${globalAssigned(a.id).length}</b> | مستخدم في هذه الرحلة: <b>${assigned(a.id,selectedProgram).length}</b> | المتبقي إجمالاً: <b>${remaining(a)}</b>. الترحيل الجماعي يشمل المعتمرين غير المرحّلين الذين اكتمل ربط اتفاقيتي مكة والمدينة لديهم. ${batch.skipped?'غير المؤهلين حالياً: <b>'+batch.skipped+'</b>.':''}</div><div class="slots">${slotHtml(a)}</div></div>`;
  const main=document.querySelector('.wrap');main.insertBefore(box,main.children[3]||null);
  box.scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function transferAgreementBatch(agreementId){
+ selectedProgram=getSelectedProgramId();
+ if(!selectedProgram){toast('اختر الرحلة أولاً.',false);return;}
+ const a=A.find(x=>x.id===agreementId);if(!a)return;
+ const {eligible,skipped}=visaTransferCandidates(agreementId);
+ if(!eligible.length){toast('لا يوجد معتمرون مؤهلون للترحيل الجماعي في هذه الاتفاقية.',false);return;}
+ const names=eligible.slice(0,5).map(x=>x.pilgrim.full_name).join('، ');
+ const extra=eligible.length>5?'، وآخرون':'';
+ if(!confirm('سيتم ترحيل '+eligible.length+' معتمر إلى الفيزا ضمن الرحلة المحددة. '+(skipped?'سيتم تجاوز '+skipped+' غير مؤهل. ':'')+'\n'+names+extra+'\nهل تؤكد الترحيل الجماعي؟'))return;
+ const btn=document.querySelector('#agreementDetail button[onclick^="transferAgreementBatch"]');
+ if(btn){btn.disabled=true;btn.textContent='جارٍ الترحيل الجماعي...';}
+ const now=new Date().toISOString();
+ let transferred=0,failed=0,assignmentErrors=[];
+ try{
+   for(let start=0;start<eligible.length;start+=50){
+     const chunk=eligible.slice(start,start+50),ids=chunk.map(x=>x.pilgrim.id);
+     const pr=await db.from('pilgrims').update({visa_transferred_at:now}).in('id',ids).is('visa_transferred_at',null).select('id,full_name');
+     if(pr.error){failed+=chunk.length;console.error('Bulk pilgrim transfer failed',pr.error);continue;}
+     const done=pr.data||[],doneIds=done.map(x=>x.id);
+     if(!doneIds.length)continue;
+     const ar=await db.from('travel_agreement_assignments').update({status:'transferred',transferred_at:now,updated_at:now}).in('pilgrim_id',doneIds).eq('program_id',selectedProgram).eq('status','reserved');
+     if(ar.error){assignmentErrors.push(ar.error.message);failed+=doneIds.length;continue;}
+     transferred+=doneIds.length;
+     for(const person of done){
+       const info=chunk.find(x=>x.pilgrim.id===person.id);
+       try{await db.rpc('log_audit_event',{p_action:'transfer_pilgrim_to_visa',p_entity_type:'pilgrim',p_entity_id:person.id,p_entity_label:person.full_name,p_details:{agreement_ids:(info?.assignments||[]).map(z=>z.agreement_id),bulk:true},p_page:'agreements.html'});}catch(e){}
+     }
+   }
+   await load();
+   document.getElementById('agreementDetail')?.remove();
+   openAgreement(agreementId);
+   if(assignmentErrors.length)toast('تم تحديث ترحيل '+transferred+' معتمر، لكن تعذر تثبيت حالة بعض الخانات: '+assignmentErrors[0],false);
+   else toast('اكتمل الترحيل الجماعي: '+transferred+' معتمر. '+(failed?'تعذر ترحيل '+failed+'. ':'')+(skipped?'تم تجاوز '+skipped+' غير مؤهل.':'')+' ✅',failed===0);
+ }catch(e){
+   toast('حدث خطأ أثناء الترحيل الجماعي: '+(e?.message||String(e)),false);
+   await load();
+   document.getElementById('agreementDetail')?.remove();
+   openAgreement(agreementId);
+ }
 }
 function slotHtml(a){
  const map=new Map(globalAssigned(a.id).map(x=>[x.slot_number,x]));
