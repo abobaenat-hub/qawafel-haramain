@@ -2,12 +2,13 @@
 <title>طباعة تأشيرات الرحلة | قوافل الحرمين</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs" type="module"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#F4F5F6;color:#253746;font-family:Tahoma,Arial,sans-serif}.top{background:#182B3F;color:#fff;padding:16px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px}.top h1{margin:0;font-size:20px}.top small{color:#E7D2B3}.wrap{max-width:1100px;margin:20px auto;padding:0 14px}.bar{background:#fff;border:1px solid #dfe7ec;border-radius:14px;padding:14px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:15px}.btn{border:0;border-radius:10px;padding:10px 14px;font-weight:900;cursor:pointer}.print{background:#C9A16B;color:#182B3F}.back{background:#182B3F;color:#fff;text-decoration:none}.status{color:#718390;font-size:12px}.visa{background:#fff;border:1px solid #dfe7ec;border-radius:12px;margin-bottom:14px;padding:10px}.visa h3{margin:0 0 8px;color:#182B3F;font-size:14px}.visa small{color:#718390}.pdfpage{display:block;width:100%;border:1px solid #e0e6ea;margin-top:10px;background:#fff}.loading{text-align:center;padding:40px;color:#718390}.err{color:#a43b3b;background:#fff0f0;border:1px solid #efcaca;padding:12px;border-radius:10px}
+*{box-sizing:border-box}body{margin:0;background:#F4F5F6;color:#253746;font-family:Tahoma,Arial,sans-serif}.top{background:#182B3F;color:#fff;padding:16px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px}.top h1{margin:0;font-size:20px}.top small{color:#E7D2B3}.wrap{max-width:1100px;margin:20px auto;padding:0 14px}.bar{background:#fff;border:1px solid #dfe7ec;border-radius:14px;padding:14px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:15px}.btn{border:0;border-radius:10px;padding:10px 14px;font-weight:900;cursor:pointer}.print{background:#C9A16B;color:#182B3F}.download{background:#182B3F;color:#fff}.download:disabled{opacity:.5;cursor:not-allowed}.back{background:#182B3F;color:#fff;text-decoration:none}.status{color:#718390;font-size:12px}.visa{background:#fff;border:1px solid #dfe7ec;border-radius:12px;margin-bottom:14px;padding:10px}.visa h3{margin:0 0 8px;color:#182B3F;font-size:14px}.visa small{color:#718390}.pdfpage{display:block;width:100%;border:1px solid #e0e6ea;margin-top:10px;background:#fff}.loading{text-align:center;padding:40px;color:#718390}.err{color:#a43b3b;background:#fff0f0;border:1px solid #efcaca;padding:12px;border-radius:10px}
 @media print{body{background:#fff}.top,.bar{display:none!important}.wrap{margin:0;padding:0}.visa{border:0;margin:0;padding:0;break-after:page}.visa:last-child{break-after:auto}.visa h3,.visa small{display:none}.pdfpage{border:0;margin:0;max-width:100%;break-inside:avoid}}
 </style></head><body>
 <header class="top"><div><h1>🛂 طباعة تأشيرات الرحلة</h1><small id="tripTitle">جاري التحميل...</small></div><a class="btn back" href="./programs.html">رجوع</a></header>
-<main class="wrap"><div class="bar"><div class="status" id="status">جاري تحميل التأشيرات...</div><button class="btn print" id="printBtn" disabled>🖨️ طباعة كل التأشيرات</button></div><div id="list"><div class="loading">جاري تجهيز ملفات التأشيرات...</div></div></main>
+<main class="wrap"><div class="bar"><div class="status" id="status">جاري تحميل التأشيرات...</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn print" id="printBtn" disabled>🖨️ طباعة كل التأشيرات</button><button class="btn download" id="downloadBtn" disabled>⬇️ تنزيل التأشيرات صوراً (ZIP)</button></div></div><div id="list"><div class="loading">جاري تجهيز ملفات التأشيرات...</div></div></main>
 <script type="module">
 const SUPABASE_URL='https://ymjkzvdjpuuxkcgkmbtc.supabase.co',SUPABASE_KEY='sb_publishable_PIYJ3bv6D5gWl3nXyot3Qg__gZKtexJ';
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -36,6 +37,7 @@ async function main(){
  $('status').textContent='تم العثور على '+list.length+' تأشيرة محفوظة. جارٍ تجهيزها للطباعة...';
  const box=$('list');box.innerHTML='';
  let rendered=0;
+ const renderedCanvases=[];
  for(const p of list){
   const wrap=document.createElement('section');wrap.className='visa';
   wrap.innerHTML='<h3>'+esc(p.full_name||'—')+'</h3><small>الجواز: '+esc(p.passport_number||'—')+(p.visa_number?' — رقم التأشيرة: '+esc(p.visa_number):'')+'</small>';
@@ -47,13 +49,34 @@ async function main(){
     const pg=await pdf.getPage(n),vp=pg.getViewport({scale:1.55});
     const c=document.createElement('canvas');c.className='pdfpage';c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);
     await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;wrap.appendChild(c);
+    const safeName=(p.full_name||'معتمر').replace(/[\\/:*?"<>|]/g,'_').trim();
+    renderedCanvases.push({name:safeName+'-صفحة-'+String(n).padStart(2,'0')+'.jpg',canvas:c});
    }
    rendered++;
   }catch(e){const er=document.createElement('div');er.className='err';er.textContent='تعذر تجهيز PDF: '+(e.message||e);wrap.appendChild(er)}
  }
  $('status').textContent='تم تجهيز '+rendered+' من '+list.length+' تأشيرة للطباعة.';
  $('printBtn').disabled=rendered===0;
+ $('downloadBtn').disabled=renderedCanvases.length===0;
+ $('downloadBtn').dataset.folder=(pr.data.title||'تأشيرات الرحلة').replace(/[\\/:*?"<>|]/g,'_').trim();
 }
 $('printBtn').onclick=()=>window.print();
+$('downloadBtn').onclick=async()=>{
+ const btn=$('downloadBtn'); if(!renderedCanvases.length||!window.JSZip)return;
+ btn.disabled=true; const old=btn.textContent; btn.textContent='⏳ جارٍ تجهيز الصور...';
+ try{
+  const zip=new JSZip(),folder=zip.folder(btn.dataset.folder||'تأشيرات الرحلة');
+  for(let i=0;i<renderedCanvases.length;i++){
+   const item=renderedCanvases[i];
+   const blob=await new Promise((resolve,reject)=>item.canvas.toBlob(b=>b?resolve(b):reject(new Error('تعذر تحويل صفحة إلى صورة')),'image/jpeg',0.92));
+   folder.file(item.name,blob);
+   $('status').textContent='جارٍ ضغط الصور: '+(i+1)+' / '+renderedCanvases.length;
+  }
+  const out=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:5}});
+  const objectUrl=URL.createObjectURL(out),a=document.createElement('a');a.href=objectUrl;a.download=(btn.dataset.folder||'visas')+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
+  $('status').textContent='تم تجهيز '+renderedCanvases.length+' صورة داخل ملف ZIP.';
+ }catch(e){$('status').textContent='تعذر تنزيل الصور: '+(e.message||e);}
+ finally{btn.disabled=false;btn.textContent=old;}
+};
 main().catch(e=>{ $('status').textContent='حدث خطأ';$('list').innerHTML='<div class="err">'+esc(e.message||e)+'</div>';});
 </script></body></html>
