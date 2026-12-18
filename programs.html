@@ -461,9 +461,12 @@ async function openTripPilgrims(id){
  $('tripPilgrimSearch').value='';$('tripEditBtn').onclick=editActiveTrip;
  $('tripModal').classList.remove('hidden');$('tripModal').setAttribute('aria-hidden','false');$('visaPanel').classList.add('hidden');
  $('tripPilgrimGrid').innerHTML='<div class="empty-pilgrims" style="grid-column:1/-1">جاري تحميل المعتمرين…</div>';
- const [{data:bs,error:be},{data:ps,error:pe}]=await Promise.all([db.from('bookings').select('id,program_id,status,total_amount,paid_amount,payment_type,package_id,agent_id').eq('program_id',id),db.from('pilgrims').select('id,booking_id,full_name,phone,passport_number,profile_code,visa_status,photo_path,gender,birth_date').order('full_name')]);
- if(be||pe){$('tripPilgrimGrid').innerHTML='<div class="empty-pilgrims" style="grid-column:1/-1;color:#a03434">تعذر تحميل بيانات المعتمرين.</div>';return}
+ const {data:bs,error:be}=await db.from('bookings').select('id,program_id,status,total_amount,paid_amount,payment_type,package_id,agent_id').eq('program_id',id);
+ if(be){$('tripPilgrimGrid').innerHTML='<div class="empty-pilgrims" style="grid-column:1/-1;color:#a03434">تعذر تحميل حجوزات الرحلة.</div>';return}
  const bookings=(bs||[]).filter(x=>x.status!=='cancelled');
+ const bookingIds=bookings.map(x=>x.id);
+ const {data:ps,error:pe}=bookingIds.length?await db.from('pilgrims').select('id,booking_id,full_name,phone,passport_number,profile_code,visa_status,photo_path,gender,birth_date').in('booking_id',bookingIds).order('full_name'):{data:[],error:null};
+ if(pe){$('tripPilgrimGrid').innerHTML='<div class="empty-pilgrims" style="grid-column:1/-1;color:#a03434">تعذر تحميل بيانات المعتمرين.</div>';return}
  const map=new Map(bookings.map(x=>[x.id,x]));
  const packageIds=[...new Set(bookings.map(x=>x.package_id).filter(Boolean))];
  const agentIds=[...new Set(bookings.map(x=>x.agent_id).filter(Boolean))];
@@ -473,9 +476,13 @@ async function openTripPilgrims(id){
  const people=(ps||[]).filter(x=>map.has(x.booking_id)).map(x=>{const b=map.get(x.booking_id)||{},pk=pkgMap.get(b.package_id)||{};return {...x,_booking:b,medina_hotel:pk.city_hotel||'',makkah_hotel:pk.makkah_hotel||'',agent_name:agentMap.get(b.agent_id)||''};});
  const total=people.length, cap=Number(p.seats_total||0), available=Math.max(cap-total,0), used=cap?Math.min(100,Math.round(total/cap*100)):0;
  $('tripSummary').innerHTML=`<div class="box"><span>المعتمرون</span><b>${total}</b></div><div class="box"><span>إجمالي المقاعد</span><b>${cap}</b></div><div class="box"><span>المقاعد المتاحة</span><b>${available}</b></div><div class="box"><span>نسبة الإشغال</span><b>${used}%</b></div>`; $('tripOps').innerHTML=`<div class="box"><span>مشرف الرحلة</span><b style="font-size:15px">${esc(p.supervisor_name||'غير محدد')}</b><small>${esc(p.supervisor_phone||'')}</small></div>${p.travel_type==='بر'||p.travel_type==='مختلط'?`<div class="box"><span>الباص</span><b style="font-size:15px">${esc(p.bus_number||'غير محدد')}</b><small>${esc(p.bus_company||'')}</small></div><div class="box"><span>السائق الرئيسي</span><b style="font-size:15px">${esc(p.driver_name||'غير محدد')}</b><small>${esc(p.driver_phone||'')}</small></div><div class="box"><span>السائق المساعد</span><b style="font-size:15px">${esc(p.assistant_driver_name||'غير محدد')}</b><small>${esc(p.assistant_driver_phone||'')}</small></div>`:''}<div class="box"><span>معلومات التشغيل</span><b style="font-size:15px">${esc(p.travel_type||'—')}</b><small>${esc(p.return_date||'')}</small></div>`;
- const paths=people.filter(x=>x.photo_path);
- await Promise.all(paths.map(async x=>{try{const r=await db.storage.from('pilgrim-photos').createSignedUrl(x.photo_path,3600);x.photo_url=r.data?.signedUrl||''}catch(e){x.photo_url=''}}));
  allProgramPilgrims=people; renderTripPilgrims(); renderVisaPanel();
+ // Load photo URLs after the names and cards are already visible.
+ const paths=people.filter(x=>x.photo_path);
+ for(let i=0;i<paths.length;i+=10){
+  await Promise.all(paths.slice(i,i+10).map(async x=>{try{const r=await db.storage.from('pilgrim-photos').createSignedUrl(x.photo_path,3600);x.photo_url=r.data?.signedUrl||''}catch(e){x.photo_url=''}}));
+ }
+ if(paths.length) renderTripPilgrims();
 }
 
 async function loadTeamLists(){
