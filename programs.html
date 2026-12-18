@@ -584,7 +584,7 @@ async function tripBadgeData(p){
 function badgeDate(value){
  if(!value)return '—';
  const s=String(value).slice(0,10);
- const m=s.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+ const m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
  return m?m[3]+'/'+m[2]+'/'+m[1]:s;
 }
 function badgeQrUrl(){return 'https://www.qawafialharamainiq.com/';}
@@ -633,8 +633,8 @@ html,body{margin:0;padding:0;background:#eef1f4;font-family:Tahoma,Arial,sans-se
 .badge-photo img{width:100%;height:100%;object-fit:cover;display:block}
 .badge-name{position:absolute;z-index:4;top:50.2mm;left:5mm;right:5mm;height:6.5mm;text-align:center;display:flex;align-items:center;justify-content:center;color:#b99460;font-size:4.15mm;font-weight:900;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .badge-name.long{font-size:3.25mm}
-.badge-info{position:absolute;z-index:4;top:58.3mm;left:5.6mm;right:5.2mm;display:flex;flex-direction:column;gap:1.15mm}
-.badge-info-row{height:4.9mm;display:grid;grid-template-columns:1fr 25mm;gap:1mm;align-items:center;direction:rtl}
+.badge-info{position:absolute;z-index:4;top:58.6mm;left:5.6mm;right:5.2mm;display:flex;flex-direction:column;gap:.7mm}
+.badge-info-row{height:4.2mm;display:grid;grid-template-columns:1fr 25mm;gap:1mm;align-items:center;direction:ltr}
 .badge-label{display:flex;align-items:center;justify-content:flex-start;gap:1.1mm;white-space:nowrap;color:#5c6877;font-size:2.45mm;font-weight:900}
 .badge-label i{width:1.55mm;height:1.55mm;background:#c9a16b;transform:rotate(45deg);display:inline-block;flex:0 0 auto}
 .badge-value{display:block;min-width:0;text-align:left;direction:rtl;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#142638;font-size:2.6mm;font-weight:900;line-height:1.1}
@@ -711,7 +711,7 @@ html,body{margin:0;padding:0;background:#fff;font-family:Tahoma,Arial,sans-serif
 `;}
 function certificateDate(value){
  if(!value)return 'غير محدد';
- const m=String(value).match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+ const m=String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
  return m?m[3]+'/'+m[2]+'/'+m[1]:String(value);
 }
 function certificateGender(p){
