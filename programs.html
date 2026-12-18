@@ -608,7 +608,7 @@ async function makeOriginalBadge(p){
  const c=document.createElement('canvas');c.width=1000;c.height=1500;const x=c.getContext('2d');
  const d=await tripBadgeData(p);
  // Cover only the sample placeholders; the original artwork remains untouched.
- x.fillStyle='#fff';x.fillRect(330,292,340,390);x.fillRect(205,710,590,72);x.fillRect(55,835,365,48);x.fillRect(55,910,365,48);x.fillRect(55,983,365,48);x.fillRect(55,1056,365,48);
+ x.fillStyle='#fff';x.fillRect(330,292,340,390);x.fillRect(185,700,630,125);x.fillRect(45,825,445,295);
  x.fillStyle='#182b3f';x.textBaseline='middle';x.direction='rtl';
  const drawFit=(value,cx,cy,maxWidth,baseSize,weight='normal')=>{
   let size=baseSize;x.textAlign='center';
