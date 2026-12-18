@@ -616,7 +616,7 @@ async function makeOriginalBadge(p){
   x.fillText(String(value),cx,cy,maxWidth);
  };
  // Keep the name visually prominent; center each value in its own column.
- drawFit(d.name||'—',500,765,600,38,'bold');
+ x.fillStyle='#c3a16b';drawFit(d.name||'—',500,765,600,38,'bold');x.fillStyle='#182b3f';
  [d.passport,d.departure,d.medina,d.makkah].forEach((v,i)=>drawFit(v||'—',390,[858,932,1005,1078][i],430,32,'bold'));
  if(d.photo){
   const url=d.photo;
