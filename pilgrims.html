@@ -28,21 +28,6 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #ccd7df;border-ra
 .program-readonly-view .grid{display:block!important}.program-readonly-view #newPilgrimPanel,.program-readonly-view #previousClientsPanel{display:none!important}.program-readonly-view #programViewBanner{display:block!important}
 
  .badge-tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.badge-tools select{max-width:360px}.photo-preview{width:90px;height:110px;border:1px dashed #b9c7d0;border-radius:10px;object-fit:cover;background:#f5f7f8;display:block;margin-top:7px}
-.badge-grid{display:grid;grid-template-columns:repeat(2,60mm);gap:8mm;padding:10mm;justify-content:center}
-.print-badge{width:60mm;height:90mm;border:0;border-radius:4mm;background:#fff;position:relative;overflow:hidden;box-shadow:0 2px 8px #0002;page-break-inside:avoid;color:#17364e;border:0.45mm solid #c9d5dd}
-.print-badge:before{content:"";position:absolute;inset:0;border-radius:3.6mm;pointer-events:none;background:linear-gradient(135deg,#fdfcf8 0%,#fff 52%,#F4F5F6 100%)}
-.print-badge .side{position:absolute;top:0;bottom:0;width:4.5mm;background:#142638}.print-badge .side.r{right:0}.print-badge .side.l{left:0}
-.print-badge .gold-line{position:absolute;right:4.5mm;left:4.5mm;top:24mm;height:.45mm;background:#C9A16B}
-.print-badge .badge-content{position:relative;z-index:2;height:100%;padding:5mm 6mm 4mm;display:flex;flex-direction:column;align-items:stretch}
-.print-badge .brand{display:flex;justify-content:center;align-items:center;height:16mm}.print-badge .brand-logo{width:39mm;height:16mm;object-fit:contain}
-.print-badge .tagline{text-align:center;color:#8b6b25;font-weight:800;font-size:2.25mm;margin-top:-1mm}
-.print-badge .person{display:grid;grid-template-columns:1fr 25mm;gap:3mm;align-items:center;margin-top:3.5mm;direction:rtl}
-.print-badge .namebox{min-width:0}.print-badge .name{font-weight:900;font-size:4.25mm;color:#142638;line-height:1.25}.print-badge .role{font-size:2.25mm;color:#8b6b25;font-weight:800;margin-top:1mm}
-.print-badge .photo{width:25mm;height:29mm;border-radius:2.6mm;object-fit:cover;border:0.6mm solid #C9A16B;background:#eef2f4;display:block}
-.print-badge .info-list{display:flex;flex-direction:column;gap:1.7mm;margin-top:3.5mm;direction:rtl}.print-badge .info{min-height:7.7mm;background:#f5f7f8;border:0.3mm solid #d9e2e7;border-radius:1.8mm;padding:1.3mm 2mm;display:grid;grid-template-columns:27mm 1fr;gap:1mm;align-items:center;font-size:2.25mm;line-height:1.15}.print-badge .info b{color:#182B3F;font-size:2.05mm}.print-badge .info span{font-weight:800;color:#17364e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.print-badge .footer{margin-top:auto;background:#142638;color:#fff;border-radius:2.5mm;padding:2.2mm 2mm 2.5mm;text-align:center;direction:rtl}.print-badge .contacts{display:flex;justify-content:center;gap:3mm;direction:ltr;font-size:2.05mm;white-space:nowrap}.print-badge .contacts strong{color:#e2bd67}.print-badge .address{font-size:1.9mm;margin-top:1.1mm;color:#f2f4f5}
-.print-badge .bottom-mark{font-size:2mm;color:#C9A16B;font-weight:900;margin-top:1.1mm}
-.print-only{display:none}@media print{body.printing-badges>*{display:none!important}.print-only{display:block!important}.badge-grid{padding:10mm}.print-badge{box-shadow:none}}
 .archive-box{background:#f8fbfd;border:1px solid #d9e3e8;border-radius:14px;padding:14px;margin:15px 0}.archive-box h3{margin:0 0 8px;color:var(--n)}.modal{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;padding:18px;z-index:9999}.modal-card{background:#fff;border-radius:18px;max-width:620px;width:100%;max-height:90vh;overflow:auto;padding:20px;box-shadow:0 20px 60px #0005}.modal-card .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.danger{background:#fff0f0!important;color:#a43b3b!important;border:1px solid #f0c9c9!important}.danger:hover{filter:brightness(.98)}@media(max-width:600px){#rows td:last-child{min-width:170px}.table table{font-size:12px}}
 /* Direct profile entry from a trip: show only the selected pilgrim file. */
 body.focused-profile-view #programViewBanner,
@@ -786,7 +771,7 @@ async function openProfile(id){
  const pv=paymentView(b);
  const viewBooking={...b,paid_amount:pv.paid,remaining_amount:pv.remaining,cash_payment_status:pv.status};
  $('profile').classList.remove('hide');
- $('profile').innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2 style="margin:0">ملف المعتمر: '+esc(p.full_name)+'</h2>'+(focusedProfileView?'<button type="button" class="btn w noPrint" id="returnToTripBtn">↩ العودة إلى الرحلة</button>':'')+'</div><div class="section noPrint" style="display:flex;gap:8px;flex-wrap:wrap"><button id="editPilgrimBtn" class="btn p">✏️ تعديل بيانات المعتمر</button><button id="manageFoodSubscriptionBtn" class="btn gold">🍽️ إدارة اشتراك الطعام</button><button id="editBookingAmountBtn" class="btn gold">💰 تصحيح مبلغ الحجز</button><button id="editPilgrimPhotoBtn" class="btn w">👤 تعديل صورة المعتمر</button><button id="editPassportImageBtn" class="btn w">📄 تعديل صورة الجواز</button><button id="nusukPassportBtn" class="btn nusuk-btn" '+(p.passport_image_path?'':'disabled')+'>🟢 تجهيز الجواز لنسك</button></div><div class="section noPrint" style="display:flex;gap:8px;flex-wrap:wrap"><button id="printPilgrimBadgeBtn" class="btn gold">🪪 طباعة باج المعتمر (وجهين)</button></div><div class="nusuk-box noPrint"><h3>🛂 رفع الجواز في نسك</h3><p>يُجهّز النظام صورة الجواز المحفوظة في قوافل الحرمين بصيغة JPG/PNG وبحجم مناسب لنسك، ثم يفتح قائمة المعتمرين في نسك. يبقى اختيار الملف والرفع داخل نسك بيد الموظف.</p><div class="nusuk-actions"><button id="nusukPassportBtn2" class="btn nusuk-btn" '+(p.passport_image_path?'':'disabled')+'>🟢 تجهيز وفتح نسك</button></div><p class="nusuk-note">بعد التنزيل: في نسك اضغط «إضافة معتمر» → «اختر الملف» واختر ملف NUSUK الذي تم تنزيله.</p></div>'+
+ $('profile').innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2 style="margin:0">ملف المعتمر: '+esc(p.full_name)+'</h2>'+(focusedProfileView?'<button type="button" class="btn w noPrint" id="returnToTripBtn">↩ العودة إلى الرحلة</button>':'')+'</div><div class="section noPrint" style="display:flex;gap:8px;flex-wrap:wrap"><button id="editPilgrimBtn" class="btn p">✏️ تعديل بيانات المعتمر</button><button id="manageFoodSubscriptionBtn" class="btn gold">🍽️ إدارة اشتراك الطعام</button><button id="editBookingAmountBtn" class="btn gold">💰 تصحيح مبلغ الحجز</button><button id="editPilgrimPhotoBtn" class="btn w">👤 تعديل صورة المعتمر</button><button id="editPassportImageBtn" class="btn w">📄 تعديل صورة الجواز</button><button id="nusukPassportBtn" class="btn nusuk-btn" '+(p.passport_image_path?'':'disabled')+'>🟢 تجهيز الجواز لنسك</button></div><div class="section noPrint" style="display:flex;gap:8px;flex-wrap:wrap"><button id="printPilgrimBadgeBtn" class="btn gold">🪪 طباعة الباج الأصلي (وجهين)</button></div><div class="nusuk-box noPrint"><h3>🛂 رفع الجواز في نسك</h3><p>يُجهّز النظام صورة الجواز المحفوظة في قوافل الحرمين بصيغة JPG/PNG وبحجم مناسب لنسك، ثم يفتح قائمة المعتمرين في نسك. يبقى اختيار الملف والرفع داخل نسك بيد الموظف.</p><div class="nusuk-actions"><button id="nusukPassportBtn2" class="btn nusuk-btn" '+(p.passport_image_path?'':'disabled')+'>🟢 تجهيز وفتح نسك</button></div><p class="nusuk-note">بعد التنزيل: في نسك اضغط «إضافة معتمر» → «اختر الملف» واختر ملف NUSUK الذي تم تنزيله.</p></div>'+
  '<div class="cols"><div>رمز الملف<br><b>'+esc(p.profile_code||'—')+'</b></div><div>الهاتف<br>'+esc(p.phone||'—')+'</div><div>محل السكن الحالي<br>'+esc(p.current_residence||'—')+'</div><div>المحافظة<br>'+esc(p.governorate||'—')+'</div><div>الجواز<br>'+esc(p.passport_number||'—')+'</div><div>انتهاء الجواز<br>'+esc(p.passport_expiry||'—')+'</div><div>الفيزا<br>'+badge(p.visa_status)+' '+esc(p.visa_number||'')+'</div></div>'+
  '<div class="section"><h3>الرحلة والحساب</h3><div class="cols"><div>البرنامج<br><b>'+esc(pr?.title||'—')+'</b></div><div>نوع البرنامج<br><b>'+(b?.payment_type==='installment'?'قسط':'نقد')+'</b></div>'+(b?.payment_type==='cash'?'<div>حالة الدفع<br><b>'+(viewBooking?.cash_payment_status==='partial'?'دفعة مقدمة — المتبقي قبل السفر':viewBooking?.cash_payment_status==='unpaid'?'لم يدفع شيئًا':'تم دفع المبلغ كاملًا')+'</b>'+(viewBooking?.cash_payment_status==='partial'&&b?.cash_due_date?'<br><small>موعد المتبقي: '+esc(b.cash_due_date)+'</small>':'')+'</div>':'')+'<div>الإجمالي<br><span class="money">'+money(b?.total_amount)+'</span></div><div>المدفوع<br><span class="money">'+money(viewBooking?.paid_amount)+'</span></div><div>المتبقي<br><span class="money">'+money(viewBooking?.remaining_amount)+'</span></div><div>الحالة<br>'+badge(b?.status)+'</div></div></div>'+
  (p?.birth_date && calcAge(p.birth_date)<18 ? '<div class="section"><h3>👨‍👦 وكالة ولي الأمر</h3><div style="padding:12px;border-radius:12px;border:1px solid '+(p.guardian_accompanied?'#b8dec9':(p.guardian_authorization_path?'#b8dec9':'#ead9b5'))+';background:'+(p.guardian_accompanied||p.guardian_authorization_path?'#edf8f3':'#fff8e7')+'"><b>'+(p.guardian_accompanied?'✅ ولي الأمر مرافق — لا تحتاج وكالة.':(p.guardian_authorization_path?'✅ تم إرفاق وكالة ولي الأمر.':'⚠️ القاصر غير مرافق ولم تُرفع الوكالة بعد.'))+'</b>'+(p.guardian_accompanied?'':'<div style="margin-top:9px;display:flex;gap:8px;flex-wrap:wrap"><label class="btn p noPrint" style="display:inline-block;margin:0">📁 رفع الوكالة الآن<input id="profileGuardianUpload" type="file" accept="image/*,application/pdf" style="display:none"></label></div><small class="noPrint" style="display:block;margin-top:6px;color:#795b16">عند رفع الوكالة يختفي التنبيه تلقائيًا.</small>')+'</div></div>' : '')+
@@ -1221,6 +1206,40 @@ function initFoodSubscriptions(){
  document.getElementById('foodPrintBtn').onclick=()=>window.print();
  if(location.hash==='#food-subscriptions')showFoodSubscriptions();
 }
+
+async function printOriginalPilgrimBadge(p){
+ const PDFLib=window.PDFLib||(await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';sc.onload=()=>resolve(window.PDFLib);sc.onerror=reject;document.head.appendChild(sc)}));
+ const root='/assets/';
+ const front=root+encodeURIComponent('باج المعتمر — الوجه الأمامي (7×10.5 سم).pdf');
+ const back=root+encodeURIComponent('باج المعتمر — الوجه الخلفي (7×10.5 سم).pdf');
+ async function loadPdf(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('ملف الباج الأصلي غير متاح ('+r.status+')');return new Uint8Array(await r.arrayBuffer())}
+ const frontDoc=await PDFLib.PDFDocument.load(await loadPdf(front));
+ const page=frontDoc.getPages()[0],size=page.getSize(),W=1000,H=1500;
+ const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+ // Erase only the sample placeholders in the supplied original artwork.
+ x.fillStyle='#fff';
+ x.fillRect(175,710,650,112);
+ x.fillRect(58,825,355,300);
+ x.fillRect(330,292,340,390);
+ const b=B.find(z=>z.id===p.booking_id),pr=PR.find(z=>z.id===b?.program_id);
+ const rows=[p.passport_number||'—',b?.trip_date||b?.travel_date||pr?.travel_date||'—',b?.medina_hotel||b?.hotel_medina||pr?.medina_hotel||'—',b?.makkah_hotel||b?.hotel_makkah||pr?.makkah_hotel||'—'];
+ x.fillStyle='#182b3f';x.textAlign='right';x.textBaseline='middle';x.direction='rtl';x.font='bold 34px Tahoma,Arial';
+ x.fillText(String(p.full_name||''),500,765,620);
+ [858,932,1005,1078].forEach((y,i)=>x.fillText(String(rows[i]),390,y,315));
+ if(p.photo_path){
+  const u=await photoUrl(p.photo_path);if(u){const im=new Image();im.crossOrigin='anonymous';await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});x.save();x.beginPath();x.roundRect(345,300,310,365,26);x.clip();const scale=Math.max(310/im.width,365/im.height),w=im.width*scale,h=im.height*scale;x.drawImage(im,(1000-w)/2,(300)+(365-h)/2,w,h);x.restore()}
+ }
+ const overlay=await frontDoc.embedPng(c.toDataURL('image/png'));
+ page.drawImage(overlay,{x:0,y:0,width:size.width,height:size.height});
+ const backDoc=await PDFLib.PDFDocument.load(await loadPdf(back));
+ const out=await PDFLib.PDFDocument.create();
+ const [f]=await out.embedPdf(await frontDoc.save(),[0]);out.addPage(f);
+ const [bk]=await out.embedPdf(await backDoc.save(),[0]);out.addPage(bk);
+ const bytes=await out.save(),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+ const win=window.open(url,'_blank');if(!win)throw new Error('اسمح بالنوافذ المنبثقة حتى يفتح ملف الطباعة');
+ setTimeout(()=>{try{win.focus();win.print()}catch(e){}},900);
+}
+document.addEventListener('click',e=>{const btn=e.target.closest('#printPilgrimBadgeBtn');if(!btn)return;const h=document.querySelector('#profile h2')?.textContent||'';const p=P.find(v=>v.full_name&&h.includes(v.full_name));if(!p){alert('افتح ملف المعتمر أولاً');return}btn.disabled=true;btn.textContent='جارٍ تجهيز ملف PDF الأصلي…';printOriginalPilgrimBadge(p).catch(err=>{console.error(err);alert(err.message||'تعذر تجهيز الباج')}).finally(()=>{btn.disabled=false;btn.textContent='🪪 طباعة الباج الأصلي (وجهين)'})});
 (async()=>{try{const{data:{session}}=await db.auth.getSession();if(session&&await isAdmin()){$('login').classList.add('hide');$('app').classList.remove('hide');document.body.classList.remove('auth-pending');await load();initFoodSubscriptions()}else{document.body.classList.remove('auth-pending')}}catch(e){document.body.classList.remove('auth-pending');msg('loginMsg',e.message||'تعذر فحص الجلسة.',true)}})();
 </script>
 <script id="v111-passport-tools">
@@ -1965,59 +1984,6 @@ function initFoodSubscriptions(){
 })();
 </script>
 
-<script id="qawafel-approved-badge-v3">
-(async function(){
- const FRONT='/assets/%D8%A8%D8%A7%D8%AC%20%D8%A7%D9%84%D9%85%D8%B9%D8%AA%D9%85%D8%B1%20%E2%80%94%20%D8%A7%D9%84%D9%88%D8%AC%D9%87%20%D8%A7%D9%84%D8%A7%D9%94%D9%85%D8%A7%D9%85%D9%8A%20(7%C3%9710.5%20%D8%B3%D9%85).pdf';
- const BACK='/assets/%D8%A8%D8%A7%D8%AC%20%D8%A7%D9%84%D9%85%D8%B9%D8%AA%D9%85%D8%B1%20%E2%80%94%20%D8%A7%D9%84%D9%88%D8%AC%D9%87%20%D8%A7%D9%84%D8%AE%D9%84%D9%81%D9%8A%20(7%C3%9710.5%20%D8%B3%D9%85).pdf';
- const W=2250,H=3375,PT=W/504;
- async function lib(){if(!window.PDFLib){await new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';x.onload=ok;x.onerror=no;document.head.appendChild(x)})}return window.PDFLib}
- async function bytes(url){const r=await fetch(url);if(!r.ok)throw new Error('تعذر تحميل ملف الباج الأصلي: '+url);return new Uint8Array(await r.arrayBuffer())}
- function overlayCanvas(p,b,pr){
-  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
-  // Transparent overlay only: the original PDF remains the actual page artwork.
-  x.fillStyle='#fff';x.fillRect(350,1605,1550,230);x.fillRect(130,1840,650,850);x.fillRect(790,700,670,820);
-  x.textAlign='center';x.textBaseline='middle';x.fillStyle='#b89458';x.font='bold 82px Tahoma,Arial';x.fillText(String(p.full_name||'').trim(),1125,1725,1480);
-  x.textAlign='left';x.fillStyle='#182b3f';x.font='bold 66px Tahoma,Arial';
-  const vals=[p.passport_number||'—',b?.trip_date||b?.travel_date||pr?.travel_date||'—',b?.medina_hotel||b?.hotel_medina||pr?.medina_hotel||'—',b?.makkah_hotel||b?.hotel_makkah||pr?.makkah_hotel||'—'];
-  [1920,2110,2300,2490].forEach((y,i)=>x.fillText(String(vals[i]),175,y,570));
-  return c;
- }
- async function getPhoto(p){if(!p.photo_path)return null;try{const u=await photoUrl(p.photo_path),r=await fetch(u);if(!r.ok)return null;return new Uint8Array(await r.arrayBuffer())}catch(e){console.warn(e);return null}}
- async function makeBadge(p,b,pr){
-  const PDFLib=await lib(),frontBytes=await bytes(FRONT),backBytes=await bytes(BACK);
-  const frontDoc=await PDFLib.PDFDocument.load(frontBytes),frontPage=frontDoc.getPages()[0];
-  const overlay=overlayCanvas(p,b,pr),png=await frontDoc.embedPng(overlay.toDataURL('image/png'));
-  frontPage.drawImage(png,{x:0,y:0,width:frontPage.getWidth(),height:frontPage.getHeight()});
-  const photo=await getPhoto(p);
-  if(photo){let img;try{img=await frontDoc.embedJpg(photo)}catch(e){img=await frontDoc.embedPng(photo)}
-   const pw=148,ph=184,x=178,y=415;
-   frontPage.drawImage(img,{x,y,width:pw,height:ph});
-  }
-  const backDoc=await PDFLib.PDFDocument.load(backBytes);
-  const one=await frontDoc.save(),back=await backDoc.save();
-  const final=await PDFLib.PDFDocument.create();
-  const [fpage]=await final.embedPdf(one,[0]);final.addPage(fpage);
-  const [bpage]=await final.embedPdf(back,[0]);final.addPage(bpage);
-  return {PDFLib,final,one,back};
- }
- async function run(p){
-  const b=B.find(z=>z.id===p.booking_id),pr=PR.find(z=>z.id===b?.program_id);
-  const mode=prompt('اختر الطباعة:\\n1 = باج واحد\\n4 = أربعة باجات في صفحة A4','1');if(mode===null)return;
-  const count=mode.trim()==='4'?4:1;
-  const {PDFLib,one,back}=await makeBadge(p,b,pr);
-  let out;
-  if(count===1){const doc=await PDFLib.PDFDocument.create();const [f]=await doc.embedPdf(one,[0]);doc.addPage(f);const [bk]=await doc.embedPdf(back,[0]);doc.addPage(bk);out=await doc.save()}
-  else{
-   const doc=await PDFLib.PDFDocument.create(),pw=595.28,ph=841.89;
-   for(const src of [one,back]){const page=doc.addPage([pw,ph]),[embedded]=await doc.embedPdf(src,[0]);const w=embedded.width/2,h=embedded.height/2;[[pw/2-w,ph/2],[pw/2,ph/2],[pw/2-w,ph/2-h],[pw/2,ph/2-h]].forEach(([x,y])=>page.drawPage(embedded,{x,y,width:w,height:h}))}
-   out=await doc.save();
-  }
-  const url=URL.createObjectURL(new Blob([out],{type:'application/pdf'})),win=window.open(url,'_blank');
-  if(!win){URL.revokeObjectURL(url);alert('اسمح بالنوافذ المنبثقة لطباعة الباج.');return}
-  setTimeout(()=>{try{win.focus();win.print()}catch(e){}},1200);
- }
- document.addEventListener('click',e=>{const btn=e.target.closest('#printPilgrimBadgeBtn');if(!btn)return;const heading=document.querySelector('#profile h2')?.textContent||'';const p=P.find(x=>x.full_name&&heading.includes(x.full_name));if(!p){alert('تعذر تحديد المعتمر المفتوح.');return}btn.disabled=true;btn.textContent='جارٍ تجهيز ملف الباج الأصلي…';run(p).catch(err=>{console.error(err);alert('تعذر تجهيز الباج: '+(err.message||err))}).finally(()=>{btn.disabled=false;btn.textContent='🪪 طباعة باج المعتمر (وجهين)'})});
-})();
-</script>
+
 </body>
 </html>
