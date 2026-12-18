@@ -606,7 +606,7 @@ async function makeOriginalBadge(p){
  x.fillText(String(d.name||''),500,765,620);
  [d.passport,d.departure,d.medina,d.makkah].forEach((v,i)=>x.fillText(String(v||'—'),390,[858,932,1005,1078][i],315));
  if(d.photo){
-  const url=await (async()=>{try{return await photoUrl(d.photo)}catch(e){return d.photo}})();
+  const url=d.photo;
   if(url){const im=new Image();im.crossOrigin='anonymous';await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(new Error('تعذر تحميل صورة '+d.name));im.src=url});
    x.save();x.beginPath();x.roundRect(345,300,310,365,26);x.clip();const scale=Math.max(310/im.width,365/im.height),w=im.width*scale,h=im.height*scale;x.drawImage(im,(1000-w)/2,300+(365-h)/2,w,h);x.restore();}
  }
