@@ -656,8 +656,8 @@ async function waitBadgeImages(w){
  await Promise.all(imgs.map(img=>new Promise(resolve=>{if(img.complete)return resolve();img.onload=img.onerror=resolve;})));
  try{await w.document.fonts.ready;}catch(e){}
 }
-async function openBadgePrintWindow(cards,title){
- const w=window.open('about:blank','_blank');if(!w)return null;
+async function openBadgePrintWindow(cards,title,preopened){
+ const w=preopened||window.open('about:blank','_blank');if(!w)return null;
  w.document.open();w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title||'باجات قوافل الحرمين')+'</title><style>'+tripBadgePrintCSS()+'</style></head><body><div id="printArea"></div></body></html>');w.document.close();
  const area=w.document.getElementById('printArea');
  if(area){area.innerHTML='';for(let i=0;i<cards.length;i+=4){const page=w.document.createElement('section');page.className='a4-page';const grid=w.document.createElement('div');grid.className='badge-grid'+(cards.length===1?' single':'');grid.innerHTML=cards.slice(i,i+4).join('');page.appendChild(grid);area.appendChild(page);}}
@@ -665,12 +665,14 @@ async function openBadgePrintWindow(cards,title){
 }
 async function printIndividualBadge(id){
  const x=(allProgramPilgrims||[]).find(p=>p.id===id);if(!x)return alert('تعذر العثور على المعتمر.');
- const d=await tripBadgeData(x);await openBadgePrintWindow([badgeHtml(d)],'باج معتمر — '+(x.full_name||''));
+ const w=window.open('about:blank','_blank');if(!w)return alert('يرجى السماح بالنوافذ المنبثقة لطباعة الباج.');
+ const d=await tripBadgeData(x);await openBadgePrintWindow([badgeHtml(d)],'باج معتمر — '+(x.full_name||''),w);
 }
 async function printTripBadges(){
  const list=allProgramPilgrims||[];if(!activeTrip||!list.length)return alert('لا يوجد معتمرون في هذه الرحلة.');
+ const w=window.open('about:blank','_blank');if(!w)return alert('يرجى السماح بالنوافذ المنبثقة لطباعة الباجات.');
  const cards=[];for(const x of list)cards.push(badgeHtml(await tripBadgeData(x)));
- await openBadgePrintWindow(cards,'باجات — '+(activeTrip.title||'قوافل الحرمين'));
+ await openBadgePrintWindow(cards,'باجات — '+(activeTrip.title||'قوافل الحرمين'),w);
 }
 
 function certificatePrintCss(){return `
