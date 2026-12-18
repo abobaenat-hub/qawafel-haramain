@@ -619,8 +619,8 @@ async function makeOriginalBadge(p){
  }
  const overlay=await doc.embedPng(c.toDataURL('image/png'));page.drawImage(overlay,{x:0,y:0,width:sz.width,height:sz.height});
  const back=await PDFLib.PDFDocument.load(backBytes),out=await PDFLib.PDFDocument.create();
- const [f]=await out.embedPdf(await doc.save(),[0]);out.addPage(f);
- const [bk]=await out.embedPdf(await back.save(),[0]);out.addPage(bk);
+ const [frontEmbedded]=await out.embedPdf(await doc.save(),[0]);const frontOut=out.addPage([frontEmbedded.width,frontEmbedded.height]);frontOut.drawPage(frontEmbedded,{x:0,y:0,width:frontEmbedded.width,height:frontEmbedded.height});
+ const [backEmbedded]=await out.embedPdf(await back.save(),[0]);const backOut=out.addPage([backEmbedded.width,backEmbedded.height]);backOut.drawPage(backEmbedded,{x:0,y:0,width:backEmbedded.width,height:backEmbedded.height});
  return await out.save();
 }
 async function printOriginalBadgePdfs(people,title){
