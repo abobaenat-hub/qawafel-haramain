@@ -10,6 +10,8 @@
 <header class="top"><div><h1>🛂 طباعة تأشيرات الرحلة</h1><small id="tripTitle">جاري التحميل...</small></div><a class="btn back" href="./programs.html">رجوع</a></header>
 <main class="wrap"><div class="bar"><div class="status" id="status">جاري تحميل التأشيرات...</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn print" id="printBtn" disabled>🖨️ طباعة كل التأشيرات</button><button class="btn download" id="downloadBtn" disabled>⬇️ تنزيل التأشيرات صوراً (ZIP)</button></div></div><div id="list"><div class="loading">جاري تجهيز ملفات التأشيرات...</div></div></main>
 <script type="module">
+import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs";
+const renderedCanvases=[];
 const SUPABASE_URL='https://ymjkzvdjpuuxkcgkmbtc.supabase.co',SUPABASE_KEY='sb_publishable_PIYJ3bv6D5gWl3nXyot3Qg__gZKtexJ';
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const q=new URLSearchParams(location.search),programId=q.get('program');
@@ -62,7 +64,7 @@ async function main(){
 }
 $('printBtn').onclick=()=>window.print();
 $('downloadBtn').onclick=async()=>{
- const btn=$('downloadBtn'); if(!renderedCanvases.length||!window.JSZip)return;
+ const btn=$('downloadBtn'); if(!renderedCanvases.length||!window.JSZip){$('status').textContent='لا توجد صور جاهزة أو مكتبة ZIP غير محمّلة.';return;}
  btn.disabled=true; const old=btn.textContent; btn.textContent='⏳ جارٍ تجهيز الصور...';
  try{
   const zip=new JSZip(),folder=zip.folder(btn.dataset.folder||'تأشيرات الرحلة');
