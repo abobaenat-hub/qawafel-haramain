@@ -609,9 +609,15 @@ async function makeOriginalBadge(p){
  const d=await tripBadgeData(p);
  // Cover only the sample placeholders; the original artwork remains untouched.
  x.fillStyle='#fff';x.fillRect(175,710,650,112);x.fillRect(58,825,355,300);x.fillRect(330,292,340,390);
- x.fillStyle='#182b3f';x.textAlign='right';x.textBaseline='middle';x.direction='rtl';x.font='bold 34px Tahoma,Arial';
- x.fillText(String(d.name||''),500,765,620);
- [d.passport,d.departure,d.medina,d.makkah].forEach((v,i)=>x.fillText(String(v||'—'),390,[858,932,1005,1078][i],315));
+ x.fillStyle='#182b3f';x.textBaseline='middle';x.direction='rtl';
+ const drawFit=(value,cx,cy,maxWidth,baseSize,weight='normal')=>{
+  let size=baseSize;x.textAlign='center';
+  do{x.font=weight+' '+size+'px Tahoma,Arial';if(x.measureText(String(value)).width<=maxWidth)break;size--;}while(size>22);
+  x.fillText(String(value),cx,cy,maxWidth);
+ };
+ // Keep the name visually prominent; center each value in its own column.
+ drawFit(d.name||'—',500,765,600,38,'bold');
+ [d.passport,d.departure,d.medina,d.makkah].forEach((v,i)=>drawFit(v||'—',390,[858,932,1005,1078][i],430,32,'bold'));
  if(d.photo){
   const url=d.photo;
   if(url){const im=new Image();im.crossOrigin='anonymous';await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(new Error('تعذر تحميل صورة '+d.name));im.src=url});
