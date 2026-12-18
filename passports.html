@@ -11,16 +11,17 @@
 <main class="wrap">
 <section class="hero"><div><h1>جوازات المعتمرين</h1><p>اختر <b>البر</b> أو <b>الجو</b>، ثم الرحلة، وحدد الجوازات المطلوبة. عند التحميل ينشئ النظام ملف PDF مرتبًا ويبدأ تنزيله مباشرة على الحاسبة.</p></div><div class="hero-actions"><button class="btn outline" onclick="selectAll(true)">☑ تحديد الكل</button><button class="btn outline" onclick="selectAll(false)">☐ إلغاء التحديد</button><button class="btn gold" id="downloadBtn" onclick="downloadSelected()">⬇️ تحميل PDF</button></div></section>
 <section class="stats"><div class="stat"><small>جوازات البر</small><b id="landCount">0</b></div><div class="stat"><small>جوازات الجو</small><b id="airCount">0</b></div><div class="stat"><small>المحدد حاليًا</small><b id="selectedCount">0</b></div><div class="stat"><small>بدون صورة جواز</small><b id="missingCount">0</b></div></section>
-<section class="toolbar"><div class="tabs"><button class="tab active" id="landTab" onclick="switchType('بر')">🚌 معتمرو البر</button><button class="tab" id="airTab" onclick="switchType('جو')">✈️ معتمرو الجو</button></div><div class="tabs" aria-label="حالة الرحلات"><button class="tab active" id="publishedTripsTab" onclick="switchTripStatus('published')">الرحلات المنشورة</button><button class="tab" id="completedTripsTab" onclick="switchTripStatus('full')">الرحلات المكتملة</button><button class="tab" id="archivedTripsTab" onclick="switchTripStatus('archived')">أرشيف الرحلات</button></div><div class="filters"><div class="field"><label>الرحلة</label><select id="programFilter" onchange="render()"><option value="">كل الرحلات</option></select></div><div class="field"><label>بحث بالاسم أو الجواز</label><input id="search" oninput="render()" placeholder="اكتب اسم المعتمر أو رقم الجواز"></div><div class="field"><label>حالة الجواز</label><select id="passportFilter" onchange="render()"><option value="all">الكل</option><option value="ready">يوجد جواز</option><option value="missing">بدون جواز</option></select></div></div><div class="supervisor-picker" id="supervisorPicker"><label>👤 إضافة مشرفين إلى ملف الطيران (اختياري)</label><div class="supervisor-options" id="airlineSupervisorOptions"></div><small>اختر مشرفاً واحداً فقط من القائمة. ستُرفق بيانات جوازه من الأرشيف في ملف شركة الطيران، دون إنشاء حجز معتمر له.</small></div><div class="selectionbar"><span id="selectionText">لم يتم تحديد أي جواز</span><div class="actions"><button class="btn outline" onclick="refreshData()">↻ تحديث</button><button class="btn green" onclick="downloadAllCurrent()">⬇️ تحميل كل جوازات القسم PDF</button><button class="btn" style="background:#0b5d45;color:#fff" onclick="exportAirlineExcel()">✈️ تعبئة ملف شركة الطيران</button></div></div></section>
+<section class="toolbar"><div class="tabs"><button class="tab active" id="landTab" onclick="switchType('بر')">🚌 معتمرو البر</button><button class="tab" id="airTab" onclick="switchType('جو')">✈️ معتمرو الجو</button></div><div class="tabs" aria-label="حالة الرحلات"><button class="tab active" id="publishedTripsTab" onclick="switchTripStatus('published')">الرحلات المنشورة</button><button class="tab" id="completedTripsTab" onclick="switchTripStatus('full')">الرحلات المكتملة</button><button class="tab" id="archivedTripsTab" onclick="switchTripStatus('archived')">أرشيف الرحلات</button></div><div class="filters"><div class="field"><label>الرحلة</label><select id="programFilter" onchange="render()"><option value="">كل الرحلات</option></select></div><div class="field"><label>بحث بالاسم أو الجواز</label><input id="search" oninput="render()" placeholder="اكتب اسم المعتمر أو رقم الجواز"></div><div class="field"><label>حالة الجواز</label><select id="passportFilter" onchange="render()"><option value="all">الكل</option><option value="ready">يوجد جواز</option><option value="missing">بدون جواز</option></select></div></div><div class="supervisor-picker" id="supervisorPicker"><label>👤 إضافة مشرفين إلى ملف الطيران (اختياري)</label><div class="supervisor-options" id="airlineSupervisorOptions"></div><small>اختر مشرفاً واحداً فقط من القائمة. ستُرفق بيانات جوازه من الأرشيف في ملف شركة الطيران، دون إنشاء حجز معتمر له.</small></div><div class="selectionbar"><span id="selectionText">لم يتم تحديد أي جواز</span><div class="actions"><button class="btn outline" onclick="refreshData()">↻ تحديث</button><button class="btn green" onclick="downloadAllCurrent()">⬇️ تحميل كل جوازات القسم PDF</button><button class="btn" style="background:#0b5d45;color:#fff" onclick="exportAirlineExcel()">✈️ تعبئة ملف شركة الطيران</button><button class="btn gold" onclick="exportAirlineExcelSelected()">☑️ Excel لمجموعة محددة</button></div></div></section>
 <section id="list" class="list"><div class="loading">جاري تحميل الجوازات...</div></section>
 </main><div id="toast" class="toast"></div>
 <div id="supervisorAssignmentModal" class="modal"><div class="modal-card"><h3>تحديد ملف كل مشرف</h3><p>اختر تاريخ العودة الذي تريد إدراج اسم كل مشرف ضمن ملفه. لن يُضاف المشرف إلى أي ملف آخر.</p><div id="supervisorAssignmentRows" style="display:grid;gap:12px;max-height:48vh;overflow:auto"></div><div class="modal-actions"><button class="btn outline" type="button" onclick="cancelSupervisorAssignments()">إلغاء</button><button class="btn gold" type="button" onclick="confirmSupervisorAssignments()">متابعة إنشاء الملفات</button></div></div></div>
+<div id="selectedAirlineModal" class="modal"><div class="modal-card"><h3>اختيار معتمري ملف الطيران</h3><p id="selectedAirlineText">حدد المعتمرين الذين تريد إدراجهم فقط في ملف Excel مستقل.</p><div id="selectedAirlineList" style="display:grid;gap:8px;max-height:48vh;overflow:auto;margin:12px 0"></div><div class="modal-actions"><button class="btn outline" type="button" onclick="cancelSelectedAirlineChoice()">إلغاء</button><button class="btn gold" type="button" onclick="confirmSelectedAirlineChoice()">تصدير المحددين فقط</button></div></div></div>
 <div id="unissuedVisaModal" class="modal"><div class="modal-card"><h3>تنبيه: توجد تأشيرات غير صادرة</h3><p id="unissuedVisaText"></p><div id="unissuedVisaList" style="display:grid;gap:8px;max-height:42vh;overflow:auto;margin:12px 0"></div><div class="modal-actions"><button class="btn outline" type="button" onclick="cancelUnissuedVisaChoice()">إلغاء العملية</button><button class="btn gold" type="button" onclick="confirmUnissuedVisaChoice()">متابعة تجهيز ملف الطيران</button></div></div></div>
  <div id="confirm" class="modal"><div class="modal-card"><h3>تأكيد تحميل الجوازات</h3><p id="confirmText"></p><div class="modal-actions"><button class="btn outline" onclick="closeConfirm()">إلغاء</button><button class="btn gold" onclick="confirmDownload()">نعم، إنشاء PDF</button></div></div></div>
 <script>
 const U='https://ymjkzvdjpuuxkcgkmbtc.supabase.co',K='sb_publishable_PIYJ3bv6D5gWl3nXyot3Qg__gZKtexJ',db=supabase.createClient(U,K);
 let programs=[],pilgrims=[],airlineSupervisors=[],packagesById={},currentType='بر',currentTripStatus='published',filtered=[],selected=new Set(),pendingIds=[];
-let supervisorAssignmentResolver=null,unissuedVisaResolver=null;
+let supervisorAssignmentResolver=null,unissuedVisaResolver=null,selectedAirlineResolver=null;
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(window.__toast);window.__toast=setTimeout(()=>$('toast').classList.remove('show'),3200)}
 function normType(v){return String(v||'').trim()==='جو'?'جو':'بر'}
@@ -94,16 +95,32 @@ function chooseUnissuedVisaPilgrims(people){
 }
 function confirmUnissuedVisaChoice(){const ids=new Set([...document.querySelectorAll('.unissued-visa-check:checked')].map(x=>String(x.value)));$('unissuedVisaModal').classList.remove('show');if(unissuedVisaResolver){unissuedVisaResolver(ids);unissuedVisaResolver=null;}}
 function cancelUnissuedVisaChoice(){$('unissuedVisaModal').classList.remove('show');if(unissuedVisaResolver){unissuedVisaResolver(null);unissuedVisaResolver=null;}}
-async function exportAirlineExcel(){
+function chooseSelectedAirlinePilgrims(people){
+ $('selectedAirlineText').textContent='عدد المعتمرين في الرحلة: '+people.length+'. حدد الأشخاص الذين تريد إرسال بياناتهم فقط إلى شركة الطيران. لا يؤثر هذا الاختيار على الحجوزات أو بيانات المعتمرين.';
+ $('selectedAirlineList').innerHTML=people.map(x=>'<label style="display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #dce7ed;border-radius:10px"><input type="checkbox" class="selected-airline-check" value="'+esc(x.id)+'" style="width:19px;height:19px"><span><b>'+esc(x.full_name||'معتمر')+'</b><small style="display:block;color:#6e818e;margin-top:3px">الجواز: '+esc(x.passport_number||'—')+' · التأشيرة: '+esc(String(x.visa_status||'غير محدد')==='issued'?'صادرة':'غير صادرة')+'</small></span></label>').join('');
+ $('selectedAirlineModal').classList.add('show');
+ return new Promise(resolve=>{selectedAirlineResolver=resolve;});
+}
+function confirmSelectedAirlineChoice(){const ids=new Set([...document.querySelectorAll('.selected-airline-check:checked')].map(x=>String(x.value)));$('selectedAirlineModal').classList.remove('show');if(selectedAirlineResolver){selectedAirlineResolver(ids);selectedAirlineResolver=null;}}
+function cancelSelectedAirlineChoice(){$('selectedAirlineModal').classList.remove('show');if(selectedAirlineResolver){selectedAirlineResolver(null);selectedAirlineResolver=null;}}
+function exportAirlineExcelSelected(){return exportAirlineExcel(true);}
+async function exportAirlineExcel(selectedOnly=false){
  const pf=$('programFilter').value;
  if(currentType!=='جو'){alert('اختر تبويب «معتمرو الجو» أولاً.');return;}
  if(!pf){alert('اختر الرحلة الجوية أولاً حتى يتم تعبئة بيانات معتمري هذه الرحلة فقط.');return;}
  if(typeof XLSX==='undefined'||typeof JSZip==='undefined'){alert('تعذر تحميل محرك Excel أو ضغط الملفات. تأكد من توفر الإنترنت ثم أعد المحاولة.');return;}
  const allTripPeople=pilgrims.filter(x=>String(x.program_id)===String(pf));
  if(!allTripPeople.length){alert('لا يوجد معتمرون مسجلون في هذه الرحلة.');return;}
- const includeUnissued=await chooseUnissuedVisaPilgrims(allTripPeople);
- if(includeUnissued===null)return;
- const list=allTripPeople.filter(x=>String(x.visa_status||'').toLowerCase()==='issued'||includeUnissued.has(String(x.id)));
+ let list=[];
+ if(selectedOnly){
+  const chosen=await chooseSelectedAirlinePilgrims(allTripPeople);
+  if(chosen===null)return;
+  list=allTripPeople.filter(x=>chosen.has(String(x.id)));
+ }else{
+  const includeUnissued=await chooseUnissuedVisaPilgrims(allTripPeople);
+  if(includeUnissued===null)return;
+  list=allTripPeople.filter(x=>String(x.visa_status||'').toLowerCase()==='issued'||includeUnissued.has(String(x.id)));
+ }
  if(!list.length){alert('لم يتم اختيار أي معتمر لإدراجه في ملف شركة الطيران.');return;}
  const groups=new Map();
  list.forEach(p=>{const date=airlineReturnDate(p);if(!groups.has(date))groups.set(date,[]);groups.get(date).push(p);});
