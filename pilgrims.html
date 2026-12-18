@@ -1965,47 +1965,47 @@ function initFoodSubscriptions(){
 })();
 </script>
 
-<script id="qawafel-approved-badge-v1">
+<script id="qawafel-approved-badge-v2">
 (function(){
  const FRONT='/assets/%D8%A8%D8%A7%D8%AC%20%D8%A7%D9%84%D9%85%D8%B9%D8%AA%D9%85%D8%B1%20%E2%80%94%20%D8%A7%D9%84%D9%88%D8%AC%D9%87%20%D8%A7%D9%84%D8%A7%D9%94%D9%85%D8%A7%D9%85%D9%8A%20(7%C3%9710.5%20%D8%B3%D9%85).pdf';
  const BACK='/assets/%D8%A8%D8%A7%D8%AC%20%D8%A7%D9%84%D9%85%D8%B9%D8%AA%D9%85%D8%B1%20%E2%80%94%20%D8%A7%D9%84%D9%88%D8%AC%D9%87%20%D8%A7%D9%84%D8%AE%D9%84%D9%81%D9%8A%20(7%C3%9710.5%20%D8%B3%D9%85).pdf';
- const escBadge=s=>String(s||'—').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
- async function pdfCanvas(url){
-   if(!window.pdfjsLib){await new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';x.onload=ok;x.onerror=no;document.head.appendChild(x)});pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}
-   const pdf=await pdfjsLib.getDocument(url).promise, page=await pdf.getPage(1), vp=page.getViewport({scale:3});
-   const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
-   await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return c;
+ async function loadPdfPage(url){
+  if(!window.pdfjsLib){await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';sc.onload=resolve;sc.onerror=()=>reject(new Error('تعذر تحميل قارئ PDF'));document.head.appendChild(sc)});window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
+  const pdf=await window.pdfjsLib.getDocument({url, disableFontFace:false}).promise;
+  const page=await pdf.getPage(1),vp=page.getViewport({scale:3});
+  const c=document.createElement('canvas');c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);
+  await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return c;
  }
- async function signedPhoto(p){if(!p.photo_path)return '';try{return await photoUrl(p.photo_path)}catch(e){return ''}}
- async function buildFront(p,b,pr){
-   const c=await pdfCanvas(FRONT),x=c.getContext('2d'),w=c.width,h=c.height;
-   const scale=w/992;
-   x.save();x.scale(scale,scale);
-   // Clear only the variable-value zones; preserve all approved artwork and labels.
-   x.fillStyle='#fff';
-   x.fillRect(45,720,900,92); x.fillRect(55,825,280,285); x.fillRect(45,1120,900,30);
-   x.textAlign='center';x.textBaseline='middle';x.fillStyle='#b89458';x.font='bold 62px Tahoma,Arial';x.fillText(String(p.full_name||'').trim(),496,766,850);
-   x.textAlign='left';x.fillStyle='#182b3f';x.font='bold 31px Tahoma,Arial';
-   const vals=[p.passport_number||'—',pr?.title||b?.trip_name||'—',b?.medina_hotel||b?.hotel_medina||pr?.medina_hotel||'—',b?.makkah_hotel||b?.hotel_makkah||pr?.makkah_hotel||'—'];
-   [860,930,995,1065].forEach((yy,i)=>x.fillText(String(vals[i]),78,yy,285));
-   x.restore();
-   const photo=await signedPhoto(p);
-   if(photo){try{const im=new Image();im.crossOrigin='anonymous';im.src=photo;await im.decode();x.save();x.beginPath();x.roundRect(w*.343,h*.198,w*.314,h*.257,24*scale);x.clip();x.drawImage(im,w*.343,h*.198,w*.314,h*.257);x.restore()}catch(e){console.warn('Badge photo unavailable',e)}}
-   return c;
+ async function photoFor(p){if(!p.photo_path)return null;try{return await photoUrl(p.photo_path)}catch(e){return null}}
+ async function makeFront(p,b,pr){
+  const c=await loadPdfPage(FRONT),ctx=c.getContext('2d'),sx=c.width/2250,sy=c.height/3375;
+  ctx.save();ctx.scale(sx,sy);
+  // Mask only the sample-value areas; all fixed artwork and labels stay untouched.
+  ctx.fillStyle='#fff';
+  ctx.fillRect(350,1605,1550,230);      // sample pilgrim name
+  ctx.fillRect(130,1840,650,850);       // sample passport / trip / hotel values
+  ctx.fillRect(790,700,670,820);        // photo placeholder inside its gold frame
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#b89458';
+  ctx.font='bold 82px Tahoma,Arial';ctx.fillText(String(p.full_name||'').trim(),1125,1725,1480);
+  ctx.textAlign='left';ctx.fillStyle='#182b3f';ctx.font='bold 66px Tahoma,Arial';
+  const vals=[p.passport_number||'—',b?.trip_date||b?.travel_date||pr?.travel_date||'—',b?.medina_hotel||b?.hotel_medina||pr?.medina_hotel||'—',b?.makkah_hotel||b?.hotel_makkah||pr?.makkah_hotel||'—'];
+  [1920,2110,2300,2490].forEach((y,i)=>ctx.fillText(String(vals[i]),175,y,570));
+  ctx.restore();
+  const url=await photoFor(p);
+  if(url){const im=new Image();im.crossOrigin='anonymous';im.src=url;await im.decode();ctx.save();ctx.beginPath();ctx.roundRect(795*sx,700*sy,660*sx,820*sy,65*sx);ctx.clip();ctx.drawImage(im,795*sx,700*sy,660*sx,820*sy);ctx.restore()}
+  return c;
  }
- async function printBadge(p){
-   const b=B.find(z=>z.id===p.booking_id),pr=PR.find(z=>z.id===b?.program_id);
-   const [front,back]=await Promise.all([buildFront(p,b,pr),pdfCanvas(BACK)]);
-   const mode=prompt('اختر الطباعة:\n1 = باج واحد (الوجه الأمامي ثم الخلفي)\n4 = أربعة باجات في كل صفحة A4 (وجه أمامي ثم خلفي)','1');
-   if(mode===null)return;const count=mode.trim()==='4'?4:1;
-   const win=window.open('','_blank');if(!win){alert('اسمح بالنوافذ المنبثقة لطباعة الباج.');return}
-   const f=front.toDataURL('image/png'),bk=back.toDataURL('image/png');
-   const card=(src)=>'<div class="card"><img src="'+src+'"></div>';
-   const page=(src)=>'<section class="sheet">'+Array.from({length:count},()=>card(src)).join('')+'</section>';
-   win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>باج المعتمر</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial}.sheet{width:210mm;height:297mm;display:grid;grid-template-columns:70mm 70mm;grid-template-rows:105mm 105mm;gap:0;align-content:center;justify-content:center;page-break-after:always}.card{width:70mm;height:105mm;overflow:hidden}.card img{width:70mm;height:105mm;display:block}.sheet:has(.card:nth-child(1):last-child){grid-template-columns:70mm;grid-template-rows:105mm;align-content:center}.sheet:has(.card:nth-child(1):last-child) .card{grid-column:1}.hint{font-size:10px;text-align:center}@media screen{body{background:#ddd}.sheet{background:#fff;margin:15px auto;box-shadow:0 1px 8px #999}}</style></head><body>'+page(f)+page(bk)+'<script>window.onload=()=>setTimeout(()=>window.print(),700)<\/script></body></html>');
-   win.document.close();
+ function pageHtml(src,count){const one='<div class="card"><img src="'+src+'"></div>';return '<section class="sheet n'+count+'">'+one.repeat(count)+'</section>'}
+ async function run(p){
+  const b=B.find(z=>z.id===p.booking_id),pr=PR.find(z=>z.id===b?.program_id);
+  const mode=prompt('اختر عدد الباجات في الصفحة: 1 أو 4','1');if(mode===null)return;
+  const count=mode.trim()==='4'?4:1;
+  const [front,back]=await Promise.all([makeFront(p,b,pr),loadPdfPage(BACK)]);
+  const win=window.open('','_blank');if(!win){alert('اسمح بالنوافذ المنبثقة لطباعة الباج.');return}
+  const a=front.toDataURL('image/png'),z=back.toDataURL('image/png');
+  win.document.open();win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>باج المعتمر</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}.sheet{width:210mm;height:297mm;display:grid;grid-template-columns:70mm 70mm;grid-template-rows:105mm 105mm;justify-content:center;align-content:center;page-break-after:always}.sheet.n1{grid-template-columns:70mm;grid-template-rows:105mm}.card,.card img{width:70mm;height:105mm;display:block;object-fit:fill}.sheet:last-child{page-break-after:auto}@media screen{body{background:#ddd}.sheet{background:white;margin:12px auto;box-shadow:0 0 8px #999}}</style></head><body>'+pageHtml(a,count)+pageHtml(z,count)+'<script>window.onload=()=>{const imgs=[...document.images];Promise.all(imgs.map(i=>i.decode().catch(()=>{}))).then(()=>setTimeout(()=>window.print(),500))};<\/script></body></html>');win.document.close();
  }
- document.addEventListener('click',e=>{const btn=e.target.closest('#printPilgrimBadgeBtn');if(!btn)return;const id=btn.closest('#profile')?.querySelector('#deleteTripBtn')?.dataset?.pilgrimId;const heading=document.querySelector('#profile h2')?.textContent||'';const p=P.find(x=>heading.includes(x.full_name));if(!p){alert('تعذر تحديد ملف المعتمر المفتوح.');return}btn.disabled=true;btn.textContent='جارٍ تجهيز الباج…';printBadge(p).catch(err=>{console.error(err);alert('تعذر تجهيز الباج: '+(err.message||err))}).finally(()=>{btn.disabled=false;btn.textContent='🪪 طباعة باج المعتمر (وجهين)'});});
+ document.addEventListener('click',e=>{const btn=e.target.closest('#printPilgrimBadgeBtn');if(!btn)return;const heading=document.querySelector('#profile h2')?.textContent||'';const p=P.find(x=>x.full_name&&heading.includes(x.full_name));if(!p){alert('تعذر تحديد المعتمر المفتوح.');return}btn.disabled=true;btn.textContent='جارٍ تجهيز الباج…';run(p).catch(err=>{console.error(err);alert('تعذر تجهيز الباج: '+(err.message||err))}).finally(()=>{btn.disabled=false;btn.textContent='🪪 طباعة باج المعتمر (وجهين)'})});
 })();
 </script>
 </body>
