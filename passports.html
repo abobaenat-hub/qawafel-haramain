@@ -30,8 +30,28 @@ function switchTripStatus(s){currentTripStatus=s;$('publishedTripsTab').classLis
 function fillPrograms(){const ps=programs.filter(p=>normType(p.travel_type)===currentType&&p.status===currentTripStatus);$('programFilter').innerHTML='<option value="">كل الرحلات</option>'+ps.map(p=>`<option value="${esc(p.id)}">${esc(p.title||'رحلة')} — ${esc(p.departure_date||'')}</option>`).join('')}
 function programOf(x){return programs.find(p=>String(p.id)===String(x.program_id))}
 function render(){const pf=$('programFilter').value,q=$('search').value.trim().toLowerCase(),sf=$('passportFilter').value;filtered=pilgrims.filter(x=>{const p=programOf(x);if(!p||normType(p.travel_type)!==currentType||p.status!==currentTripStatus)return false;if(pf&&String(p.id)!==String(pf))return false;const hay=[x.full_name,x.passport_number,p?.title].filter(Boolean).join(' ').toLowerCase();if(q&&!hay.includes(q))return false;const has=!!x.passport_image_path;if(sf==='ready'&&!has)return false;if(sf==='missing'&&has)return false;return true});
-$('list').innerHTML=filtered.length?filtered.map(x=>{const p=programOf(x),has=!!x.passport_image_path,checked=selected.has(String(x.id));return `<article class="card"><div class="card-head"><div style="display:flex;gap:9px;align-items:flex-start"><input class="check" type="checkbox" ${checked?'checked':''} onchange="toggle('${x.id}',this.checked)"><div><div class="name">${esc(x.full_name||'معتمر')}</div><div class="meta">الجواز: ${esc(x.passport_number||'—')}<br>الرحلة: ${esc(p?.title||'—')}<br>الذهاب: ${esc(p?.departure_date||'—')}</div></div></div><span class="badge ${has?'':'missing'}">${has?'جواز محفوظ':'بدون صورة'}</span></div><div class="passport-box">${has?`<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center"><span style="color:#8b9aa2;font-size:11px">سيتم تحميل الصورة عند إنشاء PDF</span></div>`:`<div class="missing">لا توجد صورة جواز محفوظة لهذا المعتمر</div>`}</div><div class="card-foot"><small style="color:#6e818e">${currentType==='بر'?'🚌 بر':'✈️ جو'}</small><button class="btn outline" style="padding:8px 11px" onclick="openPilgrim('${x.id}')">فتح ملف المعتمر</button></div></article>`}).join(''):'<div class="empty">لا توجد جوازات مطابقة للبحث الحالي.</div>';
+$('list').innerHTML=filtered.length?filtered.map(x=>{const p=programOf(x),has=!!x.passport_image_path,checked=selected.has(String(x.id));return `<article class="card"><div class="card-head"><div style="display:flex;gap:9px;align-items:flex-start"><input class="check" type="checkbox" ${checked?'checked':''} onchange="toggle('${x.id}',this.checked)"><div><div class="name">${esc(x.full_name||'معتمر')}</div><div class="meta">الجواز: ${esc(x.passport_number||'—')}<br>الرحلة: ${esc(p?.title||'—')}<br>الذهاب: ${esc(p?.departure_date||'—')}</div></div></div><span class="badge ${has?'':'missing'}">${has?'جواز محفوظ':'بدون صورة'}</span></div><div class="passport-box" data-passport-preview="${esc(x.id)}">${has?`<div style="color:#8b9aa2;font-size:11px">جاري تحميل صورة الجواز للمعاينة...</div>`:`<div class="missing">لا توجد صورة جواز محفوظة لهذا المعتمر</div>`}</div><div class="card-foot"><small style="color:#6e818e">${currentType==='بر'?'🚌 بر':'✈️ جو'}</small><button class="btn outline" style="padding:8px 11px" onclick="openPilgrim('${x.id}')">فتح ملف المعتمر</button></div></article>`}).join(''):'<div class="empty">لا توجد جوازات مطابقة للبحث الحالي.</div>';
 updateStats();
+loadPassportPreviews(filtered);
+}
+async function loadPassportPreviews(items){
+ const targets=items.filter(x=>x.passport_image_path);
+ await Promise.all(targets.map(async person=>{
+  const box=document.querySelector('[data-passport-preview="'+CSS.escape(String(person.id))+'"]');
+  if(!box)return;
+  try{
+   const url=await signedUrl(person.passport_image_path);
+   const img=document.createElement('img');
+   img.alt='صورة جواز '+(person.full_name||'المعتمر');
+   img.loading='lazy';
+   img.src=url;
+   img.onerror=()=>{if(box.isConnected)box.innerHTML='<div class="missing">تعذر تحميل صورة الجواز — تحقق من الملف المحفوظ</div>';};
+   if(box.isConnected){box.innerHTML='';box.appendChild(img);}
+  }catch(err){
+   console.warn('تعذر تحميل معاينة جواز',person.id,err);
+   if(box.isConnected)box.innerHTML='<div class="missing">تعذر تحميل صورة الجواز</div>';
+  }
+ }));
 }
 function updateStats(){const land=pilgrims.filter(x=>normType(programOf(x)?.travel_type)==='بر');const air=pilgrims.filter(x=>normType(programOf(x)?.travel_type)==='جو');$('landCount').textContent=land.filter(x=>x.passport_image_path).length;$('airCount').textContent=air.filter(x=>x.passport_image_path).length;$('selectedCount').textContent=selected.size;$('missingCount').textContent=pilgrims.filter(x=>normType(programOf(x)?.travel_type)===currentType&&!x.passport_image_path).length;$('selectionText').textContent=selected.size?`تم تحديد ${selected.size} جواز`:'لم يتم تحديد أي جواز'}
 function toggle(id,on){id=String(id);on?selected.add(id):selected.delete(id);updateStats()}
