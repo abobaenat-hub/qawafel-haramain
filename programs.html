@@ -586,6 +586,7 @@ function badgeHtml(d){
  const qr='https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data='+encodeURIComponent(badgeQrUrl());
  const template=new URL('badge_template_clean_final.png',location.href).href;
  return `<article class="print-badge" style="background-image:url('${template}')">
+   <div class="live-brand"><img src="./logo-qawafil-current.png" alt="شعار شركة قوافل الحرمين"></div>
    <div class="live-photo"><img loading="eager" src="${photo}" onerror="this.style.display='none'" alt=""></div>
    <div class="live-name"><div class="live-name-text">${esc(d.name)}</div></div>
    <div class="live-hotel live-medina"><div class="live-hotel-name">${esc(d.medina)}</div></div>
