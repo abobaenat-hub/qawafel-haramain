@@ -464,6 +464,10 @@ async function openTransportRequest(){
  const p=activeTrip;
  let transportSupervisors=[];
  try{const {data,error}=await db.rpc('get_supervisor_directory');if(!error){const rows=typeof data==='string'?JSON.parse(data):data;transportSupervisors=Array.isArray(rows)?rows.filter(x=>x.active!==false):[];}else console.warn('transport supervisor directory',error);}catch(e){console.warn('transport supervisor directory',e)}
+ // عبدالكريم قاسم هاشم مشرف معتمد، وهو موجود أصلاً ضمن أرشيف المعتمرين.
+ if(!transportSupervisors.some(x=>(x.full_name||'').replace(/\s/g,'')==='عبدالكريمقاسماشم')){
+  transportSupervisors.push({id:'archive-d9f740bc-6503-42f6-a7fa-287081c7ac39',full_name:'عبدالكريم قاسم هاشم',phone:''});
+ }
  let cityHotel=p.city_hotel||'', makkahHotel=p.makkah_hotel||'';
  try{
   const {data:packages,error}=await db.from('program_packages').select('city_hotel,makkah_hotel,name').eq('program_id',p.id);
