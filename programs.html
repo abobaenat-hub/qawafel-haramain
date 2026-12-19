@@ -610,14 +610,15 @@ async function makeOriginalBadge(p){
  // Cover only the sample placeholders; the original artwork remains untouched.
  // The approved blank front template has no sample fields to mask.
  x.fillStyle='#182b3f';x.textBaseline='middle';x.direction='rtl';
- const drawFit=(value,cx,cy,maxWidth,baseSize,weight='normal')=>{
+ const drawFit=(value,cx,cy,maxWidth,baseSize,weight='normal',outline=false)=>{
   let size=baseSize;x.textAlign='center';
   do{x.font=weight+' '+size+'px Tahoma,Arial';if(x.measureText(String(value)).width<=maxWidth)break;size--;}while(size>22);
+  if(outline){x.save();x.lineJoin='round';x.lineWidth=1.1;x.strokeStyle='#24201b';x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=2;x.shadowOffsetX=1;x.shadowOffsetY=1;x.strokeText(String(value),cx,cy,maxWidth);x.restore();}
   x.fillText(String(value),cx,cy,maxWidth);
  };
- // Keep the name visually prominent; center each value in its own column.
- x.fillStyle='#c3a16b';drawFit(d.name||'—',500,765,600,38,'bold');x.fillStyle='#182b3f';
- [d.passport,d.departure,d.medina,d.makkah].forEach((v,i)=>drawFit(v||'—',390,[858,918,978,1038][i],430,24,'normal'));
+ // Gold name with a subtle dark outline and shadow; values match the label rhythm.
+ x.fillStyle='#c3a16b';drawFit(d.name||'—',500,765,600,38,'bold',true);x.fillStyle='#182b3f';
+ [d.passport,d.departure,d.medina,d.makkah].forEach((v,i)=>drawFit(v||'—',390,[858,917,976,1035][i],430,24,'bold'));
  if(d.photo){
   const url=d.photo;
   if(url){const im=new Image();im.crossOrigin='anonymous';await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(new Error('تعذر تحميل صورة '+d.name));im.src=url});
