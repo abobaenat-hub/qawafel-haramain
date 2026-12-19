@@ -527,6 +527,17 @@ async function load(){
  }
  render();
 }
+async function refreshUnreadVisaEvents(){
+ try{
+  const r=await db.from('visa_email_events').select('id,subject,attachment_name,received_at,viewed_at,matched_pilgrim_id,status').is('viewed_at',null).order('received_at',{ascending:false});
+  if(r.error)throw r.error;
+  window.qawafelUnreadVisaEvents=r.data||[];
+  render();
+ }catch(e){console.warn('refresh unread visa events',e)}
+}
+window.addEventListener('focus',refreshUnreadVisaEvents);
+window.addEventListener('pageshow',refreshUnreadVisaEvents);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshUnreadVisaEvents();});
 function render(){
  const today=new Date().toISOString().slice(0,10);
  const bookingById=new Map(B.map(x=>[x.id,x]));
