@@ -648,7 +648,7 @@ async function printOriginalBadgePdfs(people,title){
  try{
   const PDFLib=await getBadgePdfLib(),template=await badgeTemplateBytes('front');
   const out=await PDFLib.PDFDocument.create(),A4={width:595.28,height:841.89};
-  const bw=198.43,bh=297.64,gap=11.34; // 4 mm white spacing between badges
+  const bw=198.43,bh=297.64,gap=28.35; // 10 mm clear white spacing between badges
   const gridW=2*bw+gap,gridH=2*bh+gap;
   for(let i=0;i<people.length;i+=4){
    const page=out.addPage([A4.width,A4.height]);
