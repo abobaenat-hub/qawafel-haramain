@@ -657,6 +657,8 @@ async function printOriginalBadgePdfs(people,title){
     const [embedded]=await out.embedPdf(bytes,[0]);
     const col=k%2,row=Math.floor(k/2),xx=(A4.width-2*bw)/2+col*bw,yy=A4.height-(A4.height-2*bh)/2-(row+1)*bh;
     page.drawPage(embedded,{x:xx,y:yy,width:bw,height:bh});
+    // Fine dashed trim guide, aligned to the exact 7 × 10.5 cm badge edge.
+    page.drawRectangle({x:xx,y:yy,width:bw,height:bh,borderColor:PDFLib.rgb(.66,.69,.72),borderWidth:.55,borderDashArray:[3,2]});
    }
   }
   const bytes=await out.save(),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
