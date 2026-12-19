@@ -262,13 +262,13 @@ label{display:block;font-weight:800;font-size:13px;margin:14px 0 6px}input,selec
         <button type="button" class="trip-full-action" onclick="editActiveTrip()">
           <b>✏️ تعديل الرحلة</b><span>تعديل بيانات الرحلة، المقاعد، النقل والمشرفين.</span>
         </button>
-        <button type="button" class="trip-full-action" onclick="document.getElementById('tripFinanceLink').click()">
+        <button type="button" class="trip-full-action" onclick="window.location.href='./financial.html?v=114&program='+encodeURIComponent(activeTrip.id)+'&trip=focus'">
           <b>💰 مالية الرحلة</b><span>الانتقال إلى الإدارة المالية للرحلة.</span>
         </button>
-        <button type="button" class="trip-full-action" onclick="document.getElementById('tripVisaTrip').click()">
+        <button type="button" class="trip-full-action" onclick="document.getElementById('visaPanel').classList.toggle('hidden');if(!document.getElementById('visaPanel').classList.contains('hidden'))renderVisaPanel();">
           <b>🛂 إدارة التأشيرات</b><span>متابعة حالات التأشيرات وإجراءاتها.</span>
         </button>
-        <button type="button" class="trip-full-action primary-action" onclick="document.getElementById('printTripVisas').click()">
+        <button type="button" class="trip-full-action primary-action" onclick="window.open('./print-trip-visas.html?program='+encodeURIComponent(activeTrip.id),'_blank','noopener')">
           <b>🖨️ طباعة تأشيرات الرحلة</b><span>جمع كل تأشيرات معتمري الرحلة المحفوظة وطباعتها دفعة واحدة.</span>
         </button>
         <button type="button" class="trip-full-action" onclick="document.getElementById('printBadgesTrip').click()">
@@ -410,8 +410,7 @@ async function openFullTripManagement(id){
  $('tripModalTitle').textContent='إدارة الرحلة — '+(p.title||'');
  $('tripModalSub').innerHTML='🗓 '+(p.departure_date||'غير محدد')+' &nbsp; · &nbsp; '+(p.travel_type==='جو'?'✈️ طيران':'🚌 '+esc(p.travel_type||'بر'));
  $('tripManageLink').href='./pilgrims.html?program='+encodeURIComponent(id);
- $('tripFinanceLink').href='./financial.html?v=114&program='+encodeURIComponent(id)+'&trip=focus';
- $('tripEditBtn').onclick=editActiveTrip;
+ 
  $('tripPilgrimSearch').value='';
  $('tripFullPanel').classList.remove('hidden');
  $('tripPilgrimArea').classList.add('hidden');
@@ -620,8 +619,8 @@ async function openTripPilgrims(id){
  activeTrip=p;
  $('tripModalTitle').textContent='معتمرو الرحلة — '+(p.title||'');
  $('tripModalSub').innerHTML='🗓 '+(p.departure_date||'غير محدد')+' &nbsp; · &nbsp; ✈️/🚌 '+esc(p.travel_type||'—');
- $('tripManageLink').href='./pilgrims.html?program='+encodeURIComponent(id);$('tripFinanceLink').href='./financial.html?v=114&program='+encodeURIComponent(id);
- $('tripPilgrimSearch').value='';$('tripEditBtn').onclick=editActiveTrip;
+ $('tripManageLink').href='./pilgrims.html?program='+encodeURIComponent(id);
+ $('tripPilgrimSearch').value='';
  $('tripModal').classList.remove('hidden');$('tripModal').setAttribute('aria-hidden','false');$('visaPanel').classList.add('hidden');
  $('tripPilgrimGrid').innerHTML='<div class="empty-pilgrims" style="grid-column:1/-1">جاري تحميل المعتمرين…</div>';
  const {data:bs,error:be}=await db.from('bookings').select('id,program_id,status,total_amount,paid_amount,payment_type,package_id,agent_id').eq('program_id',id);
