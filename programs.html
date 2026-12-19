@@ -596,19 +596,28 @@ async function getBadgePdfLib(){
  if(!badgePdfLibPromise)badgePdfLibPromise=new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';sc.onload=()=>resolve(window.PDFLib);sc.onerror=()=>reject(new Error('تعذر تحميل مكتبة تجهيز PDF'));document.head.appendChild(sc)});
  return badgePdfLibPromise;
 }
-async function badgeTemplateBytes(side){
- const file=side==='back'?'باج المعتمر — الوجه الخلفي (7×10.5 سم).pdf':'باج المعتمر فارغ — للتعبئة (7×10.5 سم).pdf';
- const r=await fetch('/public/assets/'+encodeURIComponent(file),{cache:'no-store'});
- if(!r.ok)throw new Error('ملف الباج الأصلي غير متاح في المنصة: '+file);
- return new Uint8Array(await r.arrayBuffer());
+let badgeFrontTemplatePromise;
+async function badgeTemplateBytes(side='front'){
+ const file='باج المعتمر فارغ — للتعبئة (7×10.5 سم).pdf';
+ if(!badgeFrontTemplatePromise)badgeFrontTemplatePromise=(async()=>{
+  let lastError;
+  for(const url of ['/assets/'+encodeURIComponent(file),'/public/assets/'+encodeURIComponent(file)]){
+   try{
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+    try{const r=await fetch(url,{cache:'no-store',signal:controller.signal});if(!r.ok)throw new Error('HTTP '+r.status+' — '+url);return new Uint8Array(await r.arrayBuffer());}
+    finally{clearTimeout(timer)}
+   }catch(e){lastError=e}
+  }
+  throw new Error('تعذر تحميل قالب الوجه الأمامي: '+(lastError?.message||lastError));
+ })();
+ return badgeFrontTemplatePromise;
 }
-async function makeOriginalBadge(p){
- const PDFLib=await getBadgePdfLib(),frontBytes=await badgeTemplateBytes('front'),backBytes=await badgeTemplateBytes('back');
+async function makeOriginalBadge(p,templateBytes){
+ const PDFLib=await getBadgePdfLib(),frontBytes=templateBytes||await badgeTemplateBytes('front');
  const doc=await PDFLib.PDFDocument.load(frontBytes),page=doc.getPages()[0],sz=page.getSize();
  const c=document.createElement('canvas');c.width=1000;c.height=1500;const x=c.getContext('2d');
+ if(!x)throw new Error('تعذر إنشاء طبقة بيانات الباج.');
  const d=await tripBadgeData(p);
- // Cover only the sample placeholders; the original artwork remains untouched.
- // The approved blank front template has no sample fields to mask.
  x.fillStyle='#182b3f';x.textBaseline='middle';x.direction='rtl';
  const drawFit=(value,cx,cy,maxWidth,baseSize,weight='normal',outline=false)=>{
   let size=baseSize;x.textAlign='center';
@@ -616,48 +625,52 @@ async function makeOriginalBadge(p){
   if(outline){x.save();x.lineJoin='round';x.lineWidth=1.1;x.strokeStyle='#24201b';x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=2;x.shadowOffsetX=1;x.shadowOffsetY=1;x.strokeText(String(value),cx,cy,maxWidth);x.restore();}
   x.fillText(String(value),cx,cy,maxWidth);
  };
- // Gold name with a subtle dark outline and shadow; values match the label rhythm.
  x.fillStyle='#c3a16b';drawFit(d.name||'—',500,765,600,38,'bold',true);x.fillStyle='#182b3f';
  [d.passport,d.departure,d.medina,d.makkah].forEach((v,i)=>drawFit(v||'—',390,[858,917,976,1035][i],430,24,'bold'));
  if(d.photo){
-  const url=d.photo;
-  if(url){const im=new Image();im.crossOrigin='anonymous';await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(new Error('تعذر تحميل صورة '+d.name));im.src=url});
-   x.save();x.beginPath();x.roundRect(345,300,310,365,26);x.clip();const scale=Math.max(310/im.width,365/im.height),w=im.width*scale,h=im.height*scale;x.drawImage(im,(1000-w)/2,300+(365-h)/2,w,h);x.restore();}
+  try{
+   const im=new Image();im.crossOrigin='anonymous';
+   await Promise.race([
+    new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(new Error('تعذر تحميل الصورة'));im.src=d.photo}),
+    new Promise((_,reject)=>setTimeout(()=>reject(new Error('انتهت مهلة تحميل الصورة')),12000))
+   ]);
+   x.save();x.beginPath();x.roundRect(345,300,310,365,26);x.clip();const scale=Math.max(310/im.width,365/im.height),w=im.width*scale,h=im.height*scale;x.drawImage(im,(1000-w)/2,300+(365-h)/2,w,h);x.restore();
+  }catch(photoError){console.warn('تم تجاوز صورة المعتمر أثناء تجهيز الباج:',d.name,photoError)}
  }
  const overlay=await doc.embedPng(c.toDataURL('image/png'));page.drawImage(overlay,{x:0,y:0,width:sz.width,height:sz.height});
- const back=await PDFLib.PDFDocument.load(backBytes),out=await PDFLib.PDFDocument.create();
- const [frontEmbedded]=await out.embedPdf(await doc.save(),[0]);const frontOut=out.addPage([frontEmbedded.width,frontEmbedded.height]);frontOut.drawPage(frontEmbedded,{x:0,y:0,width:frontEmbedded.width,height:frontEmbedded.height});
- const [backEmbedded]=await out.embedPdf(await back.save(),[0]);const backOut=out.addPage([backEmbedded.width,backEmbedded.height]);backOut.drawPage(backEmbedded,{x:0,y:0,width:backEmbedded.width,height:backEmbedded.height});
- return await out.save();
+ return await doc.save();
 }
 async function printOriginalBadgePdfs(people,title){
- const PDFLib=await getBadgePdfLib(),win=window.open('about:blank','_blank');
+ const win=window.open('about:blank','_blank');
  if(!win)throw new Error('يرجى السماح بالنوافذ المنبثقة لطباعة الباج.');
- win.document.write('<!doctype html><html lang="ar"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>body{font-family:Tahoma,Arial;margin:20px;color:#183047}#msg{text-align:center;padding:30px}</style></head><body><div id="msg">جارٍ تجهيز الباجات الأصلية…</div></body></html>');
+ const show=(message)=>{try{win.document.open();win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>body{font-family:Tahoma,Arial;margin:20px;color:#183047;text-align:center}#msg{padding:30px;line-height:2}</style></head><body><div id="msg">'+message+'</div></body></html>');win.document.close()}catch(e){}};
+ show('جارٍ تجهيز الوجه الأمامي للباجات…');
  try{
-  const badgeBytes=[];for(const p of people)badgeBytes.push(await makeOriginalBadge(p));
+  const PDFLib=await getBadgePdfLib(),template=await badgeTemplateBytes('front');
   const out=await PDFLib.PDFDocument.create(),A4={width:595.28,height:841.89};
-  const cols=2,rows=2,bw=198.43,bh=297.64,gap=0;
-  for(let i=0;i<badgeBytes.length;i+=4){
-   const frontPage=out.addPage([A4.width,A4.height]),backPage=out.addPage([A4.width,A4.height]);
-   for(let k=0;k<Math.min(4,badgeBytes.length-i);k++){
+  const bw=198.43,bh=297.64;
+  for(let i=0;i<people.length;i+=4){
+   const page=out.addPage([A4.width,A4.height]);
+   for(let k=0;k<Math.min(4,people.length-i);k++){
+    show('جارٍ تجهيز الباج '+(i+k+1)+' من '+people.length+'…');
+    const bytes=await makeOriginalBadge(people[i+k],template);
+    const [embedded]=await out.embedPdf(bytes,[0]);
     const col=k%2,row=Math.floor(k/2),xx=(A4.width-2*bw)/2+col*bw,yy=A4.height-(A4.height-2*bh)/2-(row+1)*bh;
-    const [f,b]=await Promise.all([out.embedPdf(badgeBytes[i+k],[0]),out.embedPdf(badgeBytes[i+k],[1])]);
-    frontPage.drawPage(f[0],{x:xx,y:yy,width:bw,height:bh});
-    backPage.drawPage(b[0],{x:xx,y:yy,width:bw,height:bh});
+    page.drawPage(embedded,{x:xx,y:yy,width:bw,height:bh});
    }
   }
   const bytes=await out.save(),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
-  win.location.href=url;setTimeout(()=>{try{win.focus();win.print()}catch(e){}},1200);
- }catch(e){win.close();throw e}
+  win.location.href=url;
+  setTimeout(()=>{try{win.focus();win.print()}catch(e){}},1000);
+ }catch(e){console.error('printOriginalBadgePdfs',e);show('تعذر تجهيز الباجات: '+(e?.message||e));throw e}
 }
 async function printIndividualBadge(id){
  const x=(allProgramPilgrims||[]).find(p=>p.id===id);if(!x)return alert('تعذر العثور على المعتمر.');
- try{await printOriginalBadgePdfs([x],'الباج الأصلي — '+(x.full_name||''))}catch(e){console.error(e);alert(e.message||'تعذر تجهيز الباج الأصلي')}
+ try{await printOriginalBadgePdfs([x],'الباج الأمامي — '+(x.full_name||''))}catch(e){console.error(e);alert(e.message||'تعذر تجهيز الباج الأمامي')}
 }
 async function printTripBadges(){
  const list=allProgramPilgrims||[];if(!activeTrip||!list.length)return alert('لا يوجد معتمرون في هذه الرحلة.');
- try{await printOriginalBadgePdfs(list,'باجات الرحلة — '+(activeTrip.title||'قوافل الحرمين'))}catch(e){console.error(e);alert(e.message||'تعذر تجهيز الباجات الأصلية')}
+ try{await printOriginalBadgePdfs(list,'باجات الرحلة — '+(activeTrip.title||'قوافل الحرمين'))}catch(e){console.error(e);alert(e.message||'تعذر تجهيز الباجات الأمامية')}
 }
 
 function certificatePrintCss(){return `
