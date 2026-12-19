@@ -377,7 +377,13 @@ function statusName(s){return({draft:'مسودة',published:'منشور',full:'�
 function esc(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
 let allProgramPilgrims=[];
 let activeTrip=null;
-function visaLabel(v){return v==='صادرة'?'<span class="badge visa-ok">الفيزا صادرة</span>':v==='مرفوضة'?'<span class="badge visa-bad">الفيزا مرفوضة</span>':'<span class="badge visa-pending">الفيزا قيد الإجراء</span>'}
+function visaLabel(v){
+ const s=String(v||'').trim().toLowerCase();
+ if(['صادرة','issued','approved','complete','completed'].includes(s))return '<span class="badge visa-ok">الفيزا صادرة</span>';
+ if(['مرفوضة','rejected','denied'].includes(s))return '<span class="badge visa-bad">الفيزا مرفوضة</span>';
+ if(['ملغاة','cancelled','canceled'].includes(s))return '<span class="badge visa-bad">الفيزا ملغاة</span>';
+ return '<span class="badge visa-pending">الفيزا قيد الإجراء</span>';
+}
 function moneyShort(n,c){return Number(n||0).toLocaleString('ar-IQ')+' '+(c==='IQD'?'د.ع':c||'')}
 const VISA_STATUSES=[['جاهز للتقديم','ready'],['تم إرسال الطلب','sent'],['قيد المعالجة','processing'],['تحتاج متابعة','follow'],['تحتاج تعديل','edit'],['صادرة','issued'],['مرفوضة','rejected'],['ملغاة','cancelled']];
 function visaStatusClass(v){return VISA_STATUSES.find(x=>x[0]===v)?.[1]||'processing'}
