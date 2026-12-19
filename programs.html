@@ -496,7 +496,7 @@ async function openTransportRequest(){
   <label style="display:block;margin:12px 0">اختيار مشرف الرحلة
    <select id="trSupervisor" required style="width:100%;padding:11px;border:1px solid #ccd6dc;border-radius:9px;background:#fff">
     <option value="">— اختر المشرف —</option>
-    ${transportSupervisors.map(x=>'<option value="'+String(x.id).replace(/"/g,'&quot;')+'">'+String(x.full_name||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+' — '+String(x.phone||'بدون رقم هاتف').replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</option>').join('')}
+    ${transportSupervisors.map(x=>'<option value="'+String(x.id).replace(/"/g,'&quot;')+'">'+String(x.full_name||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+' — '+(x.phone?'‎'+String(x.phone)+'‎':'بدون رقم هاتف')+'</option>').join('')}
    </select>
   </label>
   <div style="font-size:12px;color:#64748b;margin:-4px 0 10px">${transportSupervisors.length?'اختر المشرف ليُدرج اسمه ورقم هاتفه تلقائياً في الرسالة.':'لا توجد قائمة مشرفين متاحة حالياً.'}</div>
@@ -605,7 +605,7 @@ $tr('buildTransportRequest').onclick=()=>{
 الساعة: ${val('trCityVisitTime')}
 
 اسم المشرف: ${selectedSupervisor.full_name||''}
-رقم المشرف: ${selectedSupervisor.phone||''}`;
+رقم المشرف: \u200E${selectedSupervisor.phone||''}\u200E`;
   $tr('transportRequestText').value=msgText;
   $tr('transportRequestResult').classList.remove('hidden');
   $tr('transportRequestResult').scrollIntoView({behavior:'smooth',block:'start'});
