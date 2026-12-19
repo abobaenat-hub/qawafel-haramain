@@ -635,19 +635,19 @@ $tr('buildTransportRequest').onclick=()=>{
    const maxWidth=174*96/25.4,lineHeight=10.5*96/72*1.55;
    const wrapLine=line=>{
     if(!line)return [''];
-    const words=line.split(/\\s+/),out=[];let current='';
+    const words=line.split(/\s+/),out=[];let current='';
     for(const word of words){const test=current?current+' '+word:word;
      if(current&&measure.measureText(test).width>maxWidth){out.push(current);current=word}else current=test;}
     if(current)out.push(current);return out;
    };
-   const lines=message.replace(/\\r/g,'').split('\\n').flatMap(wrapLine);
+   const lines=message.replace(/\r/g,'').split('\n').flatMap(wrapLine);
    const pages=[];let cursor=0;
    while(cursor<lines.length||!pages.length){
     const firstPage=pages.length===0,top=firstPage?43:22,bottom=firstPage?25:22;
     const capacity=Math.max(1,Math.floor((297-top-bottom)*96/25.4/lineHeight));
     pages.push(lines.slice(cursor,cursor+capacity));cursor+=capacity;
    }
-   const pageHtml=pages.map((part,index)=>'<section class="page '+(index===0?'official':'continuation')+'">'+(index===0?'':'<div class="continued-title">طلب نقل — تكملة</div>')+'<div class="message">'+escapeHtml(part.join('\\n'))+'</div></section>').join('');
+   const pageHtml=pages.map((part,index)=>'<section class="page '+(index===0?'official':'continuation')+'">'+(index===0?'':'<div class="continued-title">طلب نقل — تكملة</div>')+'<div class="message">'+escapeHtml(part.join('\n'))+'</div></section>').join('');
    win.document.open();
    win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>طلب نقل — قوافل الحرمين</title><style>@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Tahoma,Arial,sans-serif;color:#182B3F}.page{width:210mm;height:297mm;overflow:hidden;padding:43mm 18mm 25mm;break-after:page;page-break-after:always;background:#fff}.page:last-of-type{break-after:auto;page-break-after:auto}.official{background:#fff url('+background+') center/100% 100% no-repeat}.continuation{padding:22mm 18mm}.continued-title{font-size:10pt;font-weight:bold;color:#8b6a3e;border-bottom:1px solid #c9a16b;padding-bottom:4mm;margin-bottom:7mm;text-align:right}.message{white-space:pre-wrap;overflow-wrap:anywhere;text-align:right;direction:rtl;font-size:10.5pt;line-height:1.55;font-family:Tahoma,Arial,sans-serif;color:#182B3F}.print-note{position:fixed;bottom:8px;left:8px;background:#fff;color:#555;font:10px Tahoma;padding:5px}@media print{.print-note{display:none}}@media screen{body{background:#e8edf1;padding:16px}.page{margin:0 auto 16px;box-shadow:0 4px 22px #0002}}</style></head><body>'+pageHtml+'<div class="print-note">الصفحة الأولى على الفورمة الرسمية، والصفحات التالية تكملة للرسالة.</div><script>window.onload=()=>setTimeout(()=>window.print(),500)<\\/script></body></html>');
    win.document.close();
