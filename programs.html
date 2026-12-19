@@ -485,11 +485,11 @@ async function openTransportRequest(){
    <label>تاريخ دخول فندق المدينة<input id="trCityIn" type="date" value="${p.departure_date||''}" required></label>
    <label>عدد ليالي المدينة<input id="trCityNights" type="number" min="0" step="1" value="${Number(p.city_nights||0)}" required></label>
    <label>تاريخ الخروج من فندق المدينة<input id="trCityOut" type="date" required></label>
-   <label>وقت تسجيل المغادرة من المدينة<input id="trCityCheckout" type="time" value="14:00" required></label>
+   <label>وقت تسجيل المغادرة من المدينة (24 ساعة)<input id="trCityCheckout" type="text" inputmode="numeric" placeholder="14:00" value="14:00" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="أدخل الوقت بنظام 24 ساعة، مثال 14:00" required></label>
    <label>اسم فندق مكة<input id="trMakkahHotel" value="${makkahHotel.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}" required></label>
    <label>تاريخ دخول فندق مكة<input id="trMakkahIn" type="date" required></label>
    <label>تاريخ الخروج من فندق مكة<input id="trMakkahOut" type="date" value="${p.return_date||''}" required></label>
-   <label>وقت تسجيل المغادرة من مكة<input id="trMakkahCheckout" type="time" value="14:00" required></label>
+   <label>وقت تسجيل المغادرة من مكة (24 ساعة)<input id="trMakkahCheckout" type="text" inputmode="numeric" placeholder="14:00" value="14:00" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="أدخل الوقت بنظام 24 ساعة، مثال 14:00" required></label>
    <label>رقم رحلة المغادرة<input id="trDepartureFlight" placeholder="رقم الرحلة" required></label>
    <label>وقت الإقلاع<input id="trDepartureTime" type="time" required></label>
    <label>تاريخ مزارات مكة<input id="trMakkahVisitDate" type="date"></label>
@@ -497,7 +497,7 @@ async function openTransportRequest(){
    <label>تاريخ مزارات المدينة<input id="trCityVisitDate" type="date"></label>
    <label>ساعة مزارات المدينة<input id="trCityVisitTime" type="time"></label>
   </div>
-  <div style="font-size:11px;color:#71808a;line-height:1.8;margin-top:10px">مطار المغادرة ثابت: مطار بغداد الدولي. تاريخ الإقلاع يُعبّأ بتاريخ السفر المسجل للرحلة. تاريخ خروج المدينة يُحسب من تاريخ الدخول وعدد الليالي، ووقت المغادرة الافتراضي 2:00 ظهراً.</div>
+  <div style="font-size:11px;color:#71808a;line-height:1.8;margin-top:10px">مطار المغادرة ثابت: مطار بغداد الدولي. تاريخ الإقلاع يُعبّأ بتاريخ السفر المسجل للرحلة. تاريخ خروج المدينة يُحسب من تاريخ الدخول وعدد الليالي، ووقت تسجيل المغادرة الافتراضي 14:00 بنظام 24 ساعة.</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button type="button" id="buildTransportRequest" class="btn primary">تجهيز الرسالة</button></div>
   <div id="transportRequestResult" class="hidden" style="margin-top:14px"><h4 style="margin:0 0 8px;color:#182B3F">الرسالة الجاهزة</h4><textarea id="transportRequestText" style="width:100%;min-height:420px;white-space:pre-wrap;line-height:1.8;font-family:Tahoma,Arial,sans-serif"></textarea><button type="button" id="copyTransportRequest" class="btn primary" style="margin-top:10px">📋 نسخ الرسالة</button><div id="transportRequestFeedback" style="font-size:12px;margin-top:8px;color:#16805c"></div></div>
  </section>`;
