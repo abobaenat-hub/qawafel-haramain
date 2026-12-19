@@ -480,7 +480,7 @@ async function openTransportRequest(){
    <label>عدد الأفراد حسب ملف الطيران (Excel)<input id="trCount" type="number" min="0" step="1" placeholder="أدخل العدد كما يظهر في ملف شركة الطيران" required></label>
    <label>رقم رحلة الوصول<input id="trArrivalFlight" placeholder="رقم الرحلة" required></label>
    <label>وقت الوصول<input id="trArrivalTime" type="time" required></label>
-   <label>اسم مطار الوصول<input id="trArrivalAirport" placeholder="أدخل اسم المطار الصحيح" required></label>
+   <label>اسم مطار الوصول<input id="trArrivalAirport" value="مطار الأمير محمد بن عبدالعزيز الدولي – المدينة المنورة" required></label>
    <label>اسم فندق المدينة<input id="trCityHotel" value="${cityHotel.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}" required></label>
    <label>تاريخ دخول فندق المدينة<input id="trCityIn" type="date" value="${p.departure_date||''}" required></label>
    <label>عدد ليالي المدينة<input id="trCityNights" type="number" min="0" step="1" value="${Number(p.city_nights||0)}" required></label>
