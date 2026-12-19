@@ -777,48 +777,57 @@ $('printTripCertificates')?.addEventListener('click',printTripCertificates);
 $('passportStickersTrip')?.addEventListener('click',printTripPassportStickers);
 $('zamzamStickersTrip')?.addEventListener('click',printTripZamzamStickers);
 $('baggageStickersTrip')?.addEventListener('click',printTripBaggageStickers);
+const passportStickerTemplateFile='ستيكر الجواز فارغ — للتعبئة (9×5.6 سم).pdf';
+let passportStickerTemplatePromise;
+async function passportStickerTemplateBytes(){
+ if(!passportStickerTemplatePromise)passportStickerTemplatePromise=(async()=>{
+  const urls=['/assets/'+encodeURIComponent(passportStickerTemplateFile),'/public/assets/'+encodeURIComponent(passportStickerTemplateFile)];
+  let lastError;
+  for(const url of urls){try{const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);return new Uint8Array(await response.arrayBuffer())}catch(e){lastError=e}}
+  throw new Error('تعذر تحميل قالب ستيكر الجواز الأصلي: '+(lastError?.message||lastError));
+ })();
+ return passportStickerTemplatePromise;
+}
 function passportStickerData(p){
  const photo=p?.photo_url||p?._photo_url||'';
  const qrValue=p?.profile_code||p?.passport_number||p?.id||'';
- return {name:p?.full_name||'—',passport:p?.passport_number||'',trip:activeTrip?.title||'—',profile:p?.profile_code||'—',photo,qr:'https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=4&data='+encodeURIComponent(qrValue)};
+ return {name:p?.full_name||'—',passport:p?.passport_number||'',profile:p?.profile_code||'—',photo,qr:'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=2&data='+encodeURIComponent(qrValue)};
 }
-function passportStickerHtml(d){
- return `<article class="passport-sticker">
-   <div class="passport-sticker-head"><img src="./logo-new.svg" alt="قوافل الحرمين"><div><b>قوافل الحرمين</b><small>للحج والعمرة</small></div></div>
-   <div class="passport-sticker-main">
-     <div class="passport-sticker-photo">${d.photo?`<img src="${esc(d.photo)}" alt="">`:'<span>صورة<br>المعتمر</span>'}</div>
-     <div class="passport-sticker-name">${esc(d.name)}</div>
-     <img class="passport-sticker-qr" src="${esc(d.qr)}" alt="QR">
-   </div>
-   <div class="passport-sticker-rule"></div>
-   <div class="passport-sticker-fields">
-     <div><span>رقم الجواز</span><b dir="ltr">${esc(d.passport||'—')}</b></div>
-     <div><span>رقم المعتمر</span><b>${esc(d.profile||'—')}</b></div>
-     <div class="trip"><span>الرحلة</span><b>${esc(d.trip)}</b></div>
-   </div>
- </article>`;
+async function passportStickerImage(url,timeout=12000){
+ return await Promise.race([
+  new Promise((resolve,reject)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('تعذر تحميل صورة'));im.src=url}),
+  new Promise((_,reject)=>setTimeout(()=>reject(new Error('انتهت مهلة تحميل الصورة')),timeout))
+ ]);
 }
-function passportStickerPrintCSS(){return `
-*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;font-family:Tahoma,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.passport-page{width:210mm;min-height:297mm;margin:0 auto;padding:10mm;display:grid;grid-template-columns:repeat(2,90mm);grid-auto-rows:61mm;gap:6mm;justify-content:center;align-content:start;page-break-after:always;break-after:page}
-.passport-sticker{width:90mm;height:61mm;border:.35mm solid #C9A16B;border-radius:2.8mm;background:#fff; padding:2.5mm 3.5mm;position:relative;overflow:hidden;direction:rtl;display:flex;flex-direction:column;gap:1.5mm}
-.passport-sticker:before{content:"";position:absolute;right:0;top:0;bottom:0;width:2.2mm;background:#182B3F}
-.passport-sticker-head{display:flex;align-items:center;justify-content:center;gap:2mm;height:10mm;color:#182B3F;border-bottom:.25mm solid #eadfca}
-.passport-sticker-head img{width:17mm;height:9mm;object-fit:contain}
-.passport-sticker-head b{font-size:3.5mm;display:block}.passport-sticker-head small{font-size:2mm;color:#9a762d;display:block;margin-top:.4mm}
-.passport-sticker-main{height:19mm;display:grid;grid-template-columns:15mm 1fr 13mm;gap:2mm;align-items:center}
-.passport-sticker-photo{width:15mm;height:17mm;border:.3mm solid #C9A16B;border-radius:1.5mm;overflow:hidden;background:#eef2f4;display:flex;align-items:center;justify-content:center;text-align:center;color:#637786;font-size:2mm}
-.passport-sticker-photo img{width:100%;height:100%;object-fit:cover}
-.passport-sticker-name{text-align:center;font-weight:900;font-size:3.8mm;color:#182B3F;line-height:1.5}
-.passport-sticker-qr{width:12mm;height:12mm;object-fit:contain;background:#fff}
-.passport-sticker-rule{height:.35mm;background:#C9A16B;margin:0 1mm}
-.passport-sticker-fields{display:grid;grid-template-columns:1fr 1fr;gap:1.5mm 3mm}
-.passport-sticker-fields>div{display:flex;justify-content:space-between;align-items:center;gap:2mm;font-size:2.4mm;color:#64727d;min-width:0}
-.passport-sticker-fields b{font-size:2.8mm;color:#182B3F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.passport-sticker-fields .trip{grid-column:1/-1}
-@page{size:A4 portrait;margin:0}
-@media print{html,body{width:210mm;background:#fff}.passport-page{margin:0}.passport-sticker{break-inside:avoid}}
-`;}
+async function makePassportStickerPdf(p,templateBytes){
+ const PDFLib=await getBadgePdfLib(),bytes=templateBytes||await passportStickerTemplateBytes();
+ const doc=await PDFLib.PDFDocument.load(bytes),page=doc.getPages()[0],size=page.getSize();
+ const canvas=document.createElement('canvas'),scale=2;
+ canvas.width=Math.round(size.width*scale);canvas.height=Math.round(size.height*scale);
+ const ctx=canvas.getContext('2d');if(!ctx)throw new Error('تعذر تجهيز بيانات ستيكر الجواز.');
+ ctx.scale(scale,scale);ctx.direction='rtl';ctx.textBaseline='middle';ctx.fillStyle='#182B3F';
+ const W=size.width,H=size.height;
+ const fit=(value,x,y,maxWidth,fontSize,align='center',color='#182B3F')=>{
+  let n=fontSize;ctx.textAlign=align;ctx.fillStyle=color;
+  do{ctx.font='bold '+n+'px Tahoma,Arial';if(ctx.measureText(String(value||'—')).width<=maxWidth)break;n--}while(n>8);
+  ctx.fillText(String(value||'—'),x,y,maxWidth);
+ };
+ const d=passportStickerData(p);
+ // Variable fields are placed over the original blank sticker without redrawing its artwork.
+ try{
+  if(d.photo){const im=await passportStickerImage(d.photo);const box={x:54,y:112,w:112,h:142};const k=Math.max(box.w/im.width,box.h/im.height),w=im.width*k,h=im.height*k;ctx.save();ctx.beginPath();ctx.roundRect(box.x,box.y,box.w,box.h,8);ctx.clip();ctx.drawImage(im,box.x+(box.w-w)/2,box.y+(box.h-h)/2,w,h);ctx.restore()}
+ }catch(e){console.warn('Passport sticker photo skipped',d.name,e)}
+ fit(d.name,337,132,290,24);
+ fit(d.passport,337,226,300,18);
+ fit(d.profile,337,278,300,16);
+ try{
+  const qr=await passportStickerImage(d.qr,10000);
+  ctx.drawImage(qr,535,105,105,105);
+ }catch(e){console.warn('Passport sticker QR could not load',d.name,e);fit(d.profile,587,157,100,10)}
+ const png=await doc.embedPng(canvas.toDataURL('image/png'));
+ page.drawImage(png,{x:0,y:0,width:size.width,height:size.height});
+ return await doc.save();
+}
 async function printTripPassportStickers(){
  if(!activeTrip?.id)return alert('افتح الرحلة أولاً.');
  const list=allProgramPilgrims||[];
@@ -826,22 +835,27 @@ async function printTripPassportStickers(){
  const ready=list.filter(p=>String(p.passport_number||'').trim());
  const missing=list.length-ready.length;
  if(!ready.length)return alert('لا توجد أرقام جوازات مسجلة لمعتمري هذه الرحلة.');
- const message='سيتم تجهيز '+ready.length+' ستيكر جواز بالتصميم الجديد'+(missing?'، مع استبعاد '+missing+' معتمر لعدم وجود رقم جواز.':'')+' هل تريد المتابعة؟';
+ const message='سيتم تجهيز '+ready.length+' ستيكر جواز بالقالب الأصلي'+(missing?'، مع استبعاد '+missing+' معتمر لعدم وجود رقم جواز.':'')+' هل تريد المتابعة؟';
  if(!confirm(message))return;
- const w=window.open('about:blank','_blank');
- if(!w)return alert('المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة للمنصة.');
- w.document.open();
- w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ستيكرات الجواز — قوافل الحرمين</title><style>'+passportStickerPrintCSS()+'</style></head><body><div id="passportPrint"></div></body></html>');
- w.document.close();
- const area=w.document.getElementById('passportPrint');
- const cards=ready.map(p=>passportStickerHtml(passportStickerData(p)));
- for(let i=0;i<cards.length;i+=8){
-   const page=w.document.createElement('section');page.className='passport-page';
-   for(const card of cards.slice(i,i+8)){const cell=w.document.createElement('div');cell.innerHTML=card;page.appendChild(cell.firstElementChild);}
-   area.appendChild(page);
- }
- await waitBadgeImages(w);
- setTimeout(()=>{w.focus();w.print()},700);
+ const w=window.open('about:blank','_blank');if(!w)return alert('المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة للمنصة.');
+ const show=t=>{try{w.document.open();w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ستيكرات الجواز — قوافل الحرمين</title><style>body{font-family:Tahoma,Arial;text-align:center;padding:24px;color:#182B3F}</style></head><body>'+t+'</body></html>');w.document.close()}catch(e){}};
+ show('جارٍ تجهيز ستيكرات الجواز بالقالب الأصلي…');
+ try{
+  const PDFLib=await getBadgePdfLib(),template=await passportStickerTemplateBytes(),out=await PDFLib.PDFDocument.create();
+  const stickerW=255.12,stickerH=158.74,pageW=595.28,pageH=841.89,gapX=14.17,gapY=8.5,cols=2,rows=5;
+  for(let i=0;i<ready.length;i++){
+   show('جارٍ تجهيز ستيكر '+(i+1)+' من '+ready.length+'…');
+   const sticker=await makePassportStickerPdf(ready[i],template),[embedded]=await out.embedPdf(sticker,[0]);
+   const idx=i%(cols*rows);if(idx===0)out.addPage([pageW,pageH]);
+   const page=out.getPages()[out.getPageCount()-1],col=idx%cols,row=Math.floor(idx/cols);
+   const totalW=cols*stickerW+(cols-1)*gapX,totalH=rows*stickerH+(rows-1)*gapY;
+   const x=(pageW-totalW)/2+col*(stickerW+gapX),y=pageH-(pageH-totalH)/2-stickerH-row*(stickerH+gapY);
+   page.drawPage(embedded,{x,y,width:stickerW,height:stickerH});
+   page.drawRectangle({x,y,width:stickerW,height:stickerH,borderColor:PDFLib.rgb(.72,.72,.72),borderWidth:.4,borderDashArray:[2,2]});
+  }
+  const pdf=await out.save(),url=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}));
+  w.location.href=url;setTimeout(()=>{try{w.focus();w.print()}catch(e){}},900);
+ }catch(e){console.error('printTripPassportStickers',e);show('تعذر تجهيز ستيكرات الجواز: '+(e?.message||e));alert(e?.message||'تعذر تجهيز ستيكرات الجواز')}
 }
 function baggageStickerData(p){return {flight:activeTrip?.flight_number||'',name:p?.full_name||'',phone:p?.phone||'',departureAirport:activeTrip?.departure_airport||'',arrivalAirport:activeTrip?.arrival_airport||''};}
 function baggageStickerHtml(d){
