@@ -466,8 +466,10 @@ async function openTransportRequest(){
  try{
   const {data:packages,error}=await db.from('program_packages').select('city_hotel,makkah_hotel,name').eq('program_id',p.id);
   if(!error){
-   const pack=(packages||[]).find(x=>x.city_hotel||x.makkah_hotel)||packages?.[0];
-   if(pack){cityHotel=cityHotel||pack.city_hotel||'';makkahHotel=makkahHotel||pack.makkah_hotel||'';}
+   const uniqueHotels=key=>[...new Set((packages||[]).map(x=>(x[key]||'').trim()).filter(Boolean))];
+   const cityHotels=uniqueHotels('city_hotel'), makkahHotels=uniqueHotels('makkah_hotel');
+   if(cityHotels.length)cityHotel=cityHotels.join('، ');
+   if(makkahHotels.length)makkahHotel=makkahHotels.join('، ');
   }
  }catch(e){console.warn('transport hotel prefill',e)}
  const modal=document.createElement('div');
