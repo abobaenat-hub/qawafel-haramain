@@ -630,10 +630,29 @@ $tr('buildTransportRequest').onclick=()=>{
    const escapeHtml=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
    const win=window.open('','_blank');
    if(!win)throw new Error('يرجى السماح بالنوافذ المنبثقة لهذا الموقع ثم إعادة المحاولة.');
-   const compactMessage=message.replace(/\r/g,'').replace(/\n[ \t]*\n+/g,'\n').trim();
-   const fontSize=compactMessage.length>4200?7.2:compactMessage.length>3200?8:compactMessage.length>2200?9:10;
+   const lines=message.replace(/\\r/g,'').split('\\n').map(x=>x.trim()).filter(Boolean);
+   const sections=[];let current={title:'بيانات الطلب',items:[]};sections.push(current);
+   const headings=[
+    ['بيانات المجموعة',/^\\*?طلب نقل\\*?$/],
+    ['الوصول إلى المدينة',/^(🛬|تاريخ الوصول:|رقم رحلة الوصول:)/],
+    ['الإقامة في المدينة المنورة',/^(🏨 اسم الفندق: المدينة المنورة|اسم الفندق: المدينة|تاريخ الدخول:)/],
+    ['الإقامة في مكة المكرمة',/^(🏨 اسم الفندق: مكة المكرمة|اسم الفندق: مكة)/],
+    ['المغادرة من بغداد',/^(✈️ اسم مطار المغادرة|تاريخ الإقلاع:|رقم الرحلة:)/],
+    ['مزارات مكة المكرمة',/^مزارات مكة المكرمة$/],
+    ['مزارات المدينة المنورة',/^(🔰 )?مزارات المدينة المنورة$/],
+    ['مشرف الرحلة',/^اسم المشرف:/]
+   ];
+   for(const line of lines){
+    const heading=headings.find(([,re])=>re.test(line));
+    if(heading){current={title:heading[0],items:[]};sections.push(current);if(!line.includes(':'))continue;}
+    const clean=line.replace(/^\\*|\\*$/g,'');
+    const colon=clean.indexOf(':');
+    if(colon>0)current.items.push({label:clean.slice(0,colon).replace(/^[^\\p{L}\\p{N}]+/u,'').trim(),value:clean.slice(colon+1).trim()||'—'});
+    else current.items.push({label:'',value:clean});
+   }
+   const htmlSections=sections.filter(s=>s.items.length).map(s=>'<section class="group"><h2>'+escapeHtml(s.title)+'</h2><table><tbody>'+s.items.map(x=>'<tr>'+(x.label?'<th>'+escapeHtml(x.label)+'</th>':'')+'<td>'+escapeHtml(x.value)+'</td></tr>').join('')+'</tbody></table></section>').join('');
    win.document.open();
-   win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>طلب نقل — قوافل الحرمين</title><style>@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Tahoma,Arial,sans-serif;color:#182B3F}.page{width:210mm;height:297mm;overflow:hidden;padding:42mm 15mm 17mm;background:#fff url('+background+') center/100% 100% no-repeat}.message{white-space:pre-wrap;overflow-wrap:anywhere;text-align:right;direction:rtl;column-count:2;column-gap:9mm;column-rule:1px solid #e5e0d8;column-fill:balance;font-size:'+fontSize+'pt;line-height:1.24;font-family:Tahoma,Arial,sans-serif;color:#182B3F}.print-note{position:fixed;bottom:8px;left:8px;background:#fff;color:#555;font:10px Tahoma;padding:5px}@media print{.print-note{display:none}}@media screen{body{background:#e8edf1;padding:16px}.page{margin:0 auto;box-shadow:0 4px 22px #0002}}</style></head><body><main class="page"><div class="message">'+escapeHtml(compactMessage)+'</div></main><div class="print-note">رسالة طلب النقل — صفحة واحدة بعمودين.</div><script>window.onload=()=>setTimeout(()=>window.print(),500)<\\/script></body></html>');
+   win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>طلب نقل — قوافل الحرمين</title><style>@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Tahoma,Arial,sans-serif;color:#182B3F}.page{width:210mm;height:297mm;overflow:hidden;padding:40mm 14mm 15mm;background:#fff url('+background+') center/100% 100% no-repeat}.doc-title{text-align:center;color:#182B3F;font-size:15pt;font-weight:900;margin:0 0 4mm;padding-bottom:2mm;border-bottom:2px solid #C9A16B}.groups{display:grid;grid-template-columns:1fr 1fr;gap:3mm 5mm;align-items:start}.group{border:1px solid #d9e0e5;border-radius:2mm;overflow:hidden;break-inside:avoid;background:rgba(255,255,255,.94)}.group h2{margin:0;background:#182B3F;color:#fff;font-size:9pt;padding:2mm 3mm;border-bottom:1px solid #C9A16B}.group table{width:100%;border-collapse:collapse;font-size:8pt;line-height:1.25}.group th,.group td{padding:1.4mm 2mm;text-align:right;vertical-align:top;border-bottom:1px solid #e9edf0}.group th{width:38%;font-weight:800;color:#526475;background:#f7f8f9}.group tr:last-child th,.group tr:last-child td{border-bottom:0}.print-note{position:fixed;bottom:8px;left:8px;background:#fff;color:#555;font:10px Tahoma;padding:5px}@media print{.print-note{display:none}}@media screen{body{background:#e8edf1;padding:16px}.page{margin:0 auto;box-shadow:0 4px 22px #0002}}</style></head><body><main class="page"><h1 class="doc-title">طلب نقل المعتمرين</h1><div class="groups">'+htmlSections+'</div></main><div class="print-note">طلب النقل — نموذج حقول وجداول بعمودين.</div><script>window.onload=()=>setTimeout(()=>window.print(),500)<\\/script></body></html>');
    win.document.close();
    $tr('transportRequestFeedback').textContent='تم تجهيز الرسالة على الفورمة الرسمية. اختر «حفظ بصيغة PDF» أو الطباعة من النافذة الجديدة.';
   }catch(e){console.error('official transport request',e);alert(e.message||'تعذر تجهيز الفورمة الرسمية.');}
