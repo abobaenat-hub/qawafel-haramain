@@ -498,6 +498,7 @@ async function openTransportRequest(){
   </label>
   <div style="font-size:12px;color:#64748b;margin:-4px 0 10px">${transportSupervisors.length?'اختر المشرف ليُدرج اسمه ورقم هاتفه تلقائياً في الرسالة.':'لا توجد قائمة مشرفين متاحة حالياً.'}</div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+   <label>رقم / أرقام المجموعة في نظام نُسك<input id="trGroupNumber" type="text" placeholder="أدخل رقم المجموعة كما يظهر في النظام"></label>
    <label>عدد الأفراد حسب ملف الطيران (Excel)<input id="trCount" type="number" min="0" step="1" placeholder="أدخل العدد كما يظهر في ملف شركة الطيران" required></label>
    <label>رقم رحلة الوصول<input id="trArrivalFlight" placeholder="رقم الرحلة" required></label>
    <label>وقت الوصول<select id="trArrivalTime" required><option value="">اختر الوقت</option>${timeOptions()}</select></label>
@@ -568,7 +569,7 @@ $tr('buildTransportRequest').onclick=()=>{
   if(missing.length){$tr(missing[0]).focus();return alert('يرجى إكمال جميع المعلومات المطلوبة قبل تجهيز الرسالة.');}
   const val=id=>$tr(id).value.trim();
   const msgText=`*طلب نقل*
-رقم المجموعة في النظام:
+رقم المجموعة في النظام: ${val('trGroupNumber')||'—'}
 
 عدد المعتمرين: ${val('trCount')}
 
