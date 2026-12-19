@@ -465,9 +465,17 @@ async function openTransportRequest(){
  let transportSupervisors=[];
  try{const {data,error}=await db.rpc('get_supervisor_directory');if(!error){const rows=typeof data==='string'?JSON.parse(data):data;transportSupervisors=Array.isArray(rows)?rows.filter(x=>x.active!==false):[];}else console.warn('transport supervisor directory',error);}catch(e){console.warn('transport supervisor directory',e)}
  // عبدالكريم قاسم هاشم مشرف معتمد، وهو موجود أصلاً ضمن أرشيف المعتمرين.
- if(!transportSupervisors.some(x=>(x.full_name||'').replace(/\s/g,'')==='عبدالكريمقاسماشم')){
-  transportSupervisors.push({id:'archive-d9f740bc-6503-42f6-a7fa-287081c7ac39',full_name:'عبدالكريم قاسم هاشم',phone:''});
- }
+ const abdulKarim=transportSupervisors.find(x=>(x.full_name||'').replace(/\s/g,'')==='عبدالكريمقاسماشم');
+ if(abdulKarim){abdulKarim.phone='+964 778 007 7122';}
+ else{transportSupervisors.push({id:'archive-d9f740bc-6503-42f6-a7fa-287081c7ac39',full_name:'عبدالكريم قاسم هاشم',phone:'+964 778 007 7122'});}
+ const formatIraqiSupervisorPhone=phone=>{
+  let digits=String(phone||'').replace(/\D/g,'');
+  if(digits.startsWith('00964'))digits=digits.slice(5);
+  else if(digits.startsWith('964'))digits=digits.slice(3);
+  else if(digits.startsWith('0'))digits=digits.slice(1);
+  return digits?'+964 '+digits:'';
+ };
+ transportSupervisors=transportSupervisors.map(x=>({...x,phone:formatIraqiSupervisorPhone(x.phone)}));
  let cityHotel=p.city_hotel||'', makkahHotel=p.makkah_hotel||'';
  try{
   const {data:packages,error}=await db.from('program_packages').select('city_hotel,makkah_hotel,name').eq('program_id',p.id);
