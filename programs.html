@@ -808,10 +808,12 @@ async function makePassportStickerPdf(p,templateBytes){
  };
  const d=passportStickerData(p);
  // Keep the original template artwork and its printed QR exactly as supplied.
- fit(d.name,337,132,290,24);
- fit(d.passport,337,226,300,18);
- fit(d.tripDate,337,278,300,16);
- fit(d.phone,337,330,300,16);
+ // Center the pilgrim name in the white information panel and give it the approved gold accent.
+ fit(d.name,452,132,390,25,'center','#c3a16b');
+ // Keep each variable value aligned opposite its fixed label, with tighter row spacing.
+ fit(d.passport,420,226,300,18);
+ fit(d.tripDate,420,268,300,16);
+ fit(d.phone,420,310,300,16);
  const png=await doc.embedPng(canvas.toDataURL('image/png'));
  page.drawImage(png,{x:0,y:0,width:size.width,height:size.height});
  return await doc.save();
