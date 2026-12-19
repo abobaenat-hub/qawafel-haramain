@@ -1206,9 +1206,40 @@ function normalizeReportGender(x){
   if(g==='أنثى'||g==='female'||g==='f')return 'أنثى';
   return 'غير محدد';
 }
-function openTripReport(){
- if(!activeTrip)return;
- let people=[...(allProgramPilgrims||[])];
+async function openTripReport(){
+ if(!activeTrip?.id)return alert('افتح الرحلة أولاً.');
+ const reportButton=$('tripReportTrip');
+ if(reportButton){reportButton.disabled=true;reportButton.dataset.oldText=reportButton.innerHTML;reportButton.innerHTML='<b>⏳ جارٍ تجهيز الكشف...</b><span>يتم تحميل أسماء المعتمرين</span>';}
+ let people=[];
+ try{
+  const {data:bookings,error:bookingError}=await db.from('bookings').select('id,program_id,status,package_id').eq('program_id',activeTrip.id);
+  if(bookingError)throw bookingError;
+  const activeBookings=(bookings||[]).filter(x=>x.status!=='cancelled');
+  const bookingIds=activeBookings.map(x=>x.id);
+  const {data:pilgrims,error:pilgrimError}=bookingIds.length
+   ?await db.from('pilgrims').select('id,booking_id,full_name,gender,birth_date,passport_number').in('booking_id',bookingIds).order('full_name')
+   :{data:[],error:null};
+  if(pilgrimError)throw pilgrimError;
+  const packageIds=[...new Set(activeBookings.map(x=>x.package_id).filter(Boolean))];
+  const {data:packages,error:packageError}=packageIds.length
+   ?await db.from('program_packages').select('id,city_hotel,makkah_hotel').in('id',packageIds)
+   :{data:[],error:null};
+  if(packageError)throw packageError;
+  const bookingMap=new Map(activeBookings.map(x=>[x.id,x]));
+  const packageMap=new Map((packages||[]).map(x=>[x.id,x]));
+  people=(pilgrims||[]).filter(x=>bookingMap.has(x.booking_id)).map(x=>{
+   const booking=bookingMap.get(x.booking_id)||{},pkg=packageMap.get(booking.package_id)||{};
+   return {...x,medina_hotel:pkg.city_hotel||'',makkah_hotel:pkg.makkah_hotel||''};
+  });
+  allProgramPilgrims=people;
+ }catch(error){
+  console.error('trip report data load failed',error);
+  alert('تعذر تحميل معتمري الرحلة: '+(error.message||'خطأ غير معروف'));
+  if(reportButton){reportButton.disabled=false;reportButton.innerHTML=reportButton.dataset.oldText||'<b>📄 كشف الرحلة</b><span>إصدار كشف الرحلة للطباعة.</span>';}
+  return;
+ }finally{
+  if(reportButton){reportButton.disabled=false;reportButton.innerHTML=reportButton.dataset.oldText||reportButton.innerHTML;}
+ }
  people.sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||''),'ar',{sensitivity:'base'}));
  let men=0,women=0,children=0,unknown=0;
  people.forEach(x=>{
