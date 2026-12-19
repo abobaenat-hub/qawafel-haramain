@@ -823,10 +823,7 @@ async function printTripPassportStickers(){
  const list=allProgramPilgrims||[];
  if(!list.length)return alert('لا يوجد معتمرون في هذه الرحلة.');
  const ready=list.filter(p=>String(p.passport_number||'').trim());
- const missing=list.length-ready.length;
  if(!ready.length)return alert('لا توجد أرقام جوازات مسجلة لمعتمري هذه الرحلة.');
- const message='سيتم تجهيز '+ready.length+' ستيكر جواز بالقالب الأصلي'+(missing?'، مع استبعاد '+missing+' معتمر لعدم وجود رقم جواز.':'')+' هل تريد المتابعة؟';
- if(!confirm(message))return;
  const w=window.open('about:blank','_blank');if(!w)return alert('المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة للمنصة.');
  const show=t=>{try{w.document.open();w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ستيكرات الجواز — قوافل الحرمين</title><style>body{font-family:Tahoma,Arial;text-align:center;padding:24px;color:#182B3F}</style></head><body>'+t+'</body></html>');w.document.close()}catch(e){}};
  show('جارٍ تجهيز ستيكرات الجواز بالقالب الأصلي…');
