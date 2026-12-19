@@ -494,9 +494,9 @@ async function openTransportRequest(){
    <label>وقت تسجيل المغادرة من مكة (24 ساعة)<input id="trMakkahCheckout" type="text" inputmode="numeric" placeholder="14:00" value="14:00" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="أدخل الوقت بنظام 24 ساعة، مثال 14:00" required></label>
    <label>رقم رحلة المغادرة<input id="trDepartureFlight" placeholder="رقم الرحلة" required></label>
    <label>وقت الإقلاع<input id="trDepartureTime" type="time" required></label>
-   <label>تاريخ مزارات مكة<input id="trMakkahVisitDate" type="date"></label>
+   <label>تاريخ مزارات مكة<input id="trMakkahVisitDateDisplay" type="text" placeholder="اختر يوماً من أيام الإقامة" readonly><input id="trMakkahVisitDate" type="hidden"></label>
    <label>ساعة مزارات مكة<input id="trMakkahVisitTime" type="time"></label>
-   <label>تاريخ مزارات المدينة<input id="trCityVisitDate" type="date"></label>
+   <label>تاريخ مزارات المدينة<input id="trCityVisitDateDisplay" type="text" placeholder="اختر يوماً من أيام الإقامة" readonly><input id="trCityVisitDate" type="hidden"></label>
    <label>ساعة مزارات المدينة<input id="trCityVisitTime" type="time"></label>
   </div>
   <div style="font-size:11px;color:#71808a;line-height:1.8;margin-top:10px">مطار المغادرة ثابت: مطار بغداد الدولي. تاريخ الإقلاع يُعبّأ بتاريخ السفر المسجل للرحلة. تاريخ خروج المدينة يُحسب من تاريخ الدخول وعدد الليالي، ووقت تسجيل المغادرة الافتراضي 14:00 بنظام 24 ساعة.</div>
@@ -513,7 +513,35 @@ async function openTransportRequest(){
  $tr('trCityIn').addEventListener('change',syncCityDates);
  $tr('trCityNights').addEventListener('input',syncCityDates);
  syncCityDates();
- $tr('buildTransportRequest').onclick=()=>{
+   const dateLabel=value=>{if(!value)return '';const d=new Date(value+'T12:00:00');return d.toLocaleDateString('ar-IQ',{weekday:'long',year:'numeric',month:'long',day:'numeric'});};
+  const dateAdd=(value,n)=>{if(!value)return '';const d=new Date(value+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);};
+  const showVisitPicker=(city)=>{
+   const isMakkah=city==='makkah';
+   const start=$tr(isMakkah?'trMakkahIn':'trCityIn').value;
+   const end=$tr(isMakkah?'trMakkahOut':'trCityOut').value;
+   const hidden=$tr(isMakkah?'trMakkahVisitDate':'trCityVisitDate');
+   const display=$tr(isMakkah?'trMakkahVisitDateDisplay':'trCityVisitDateDisplay');
+   const old=modal.querySelector('#visitDatePicker');if(old)old.remove();
+   const days=[];
+   if(start&&end&&end>start){for(let d=dateAdd(start,1);d<end;d=dateAdd(d,1))days.push(d);}
+   const picker=document.createElement('div');picker.id='visitDatePicker';
+   picker.style.cssText='position:fixed;inset:0;z-index:100310;background:#0007;display:flex;align-items:center;justify-content:center;padding:18px';
+   picker.innerHTML=`<section style="width:min(440px,100%);max-height:80vh;overflow:auto;background:#fff;border-radius:18px;padding:18px;box-shadow:0 18px 50px #0005;direction:rtl">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0;color:#182B3F">${isMakkah?'أيام الإقامة في مكة':'أيام الإقامة في المدينة'}</h3><button type="button" id="visitPickerClose" class="btn ghost">إغلاق ✕</button></div>
+    <p style="font-size:12px;color:#71808a;line-height:1.8;margin:8px 0 14px">اختر يوماً من أيام الإقامة فقط. يوم الوصول ويوم المغادرة غير متاحين.</p>
+    <div id="visitPickerDays" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"></div>
+    <div id="visitPickerEmpty" style="display:none;text-align:center;color:#9a5b36;background:#fff7ed;border-radius:10px;padding:14px;font-size:13px">لا توجد أيام متاحة للمزارات بين يوم الوصول ويوم المغادرة. راجع تواريخ الفندق.</div>
+   </section>`;
+   modal.appendChild(picker);
+   picker.querySelector('#visitPickerClose').onclick=()=>picker.remove();
+   picker.addEventListener('click',e=>{if(e.target===picker)picker.remove()});
+   const list=picker.querySelector('#visitPickerDays');
+   if(!days.length)picker.querySelector('#visitPickerEmpty').style.display='block';
+   days.forEach(day=>{const b=document.createElement('button');b.type='button';b.className='btn '+(hidden.value===day?'primary':'ghost');b.style.cssText='padding:12px 8px;text-align:center;white-space:normal';b.textContent=dateLabel(day);b.onclick=()=>{hidden.value=day;display.value=dateLabel(day);picker.remove();};list.appendChild(b);});
+  };
+  $tr('trMakkahVisitDateDisplay').addEventListener('click',()=>showVisitPicker('makkah'));
+  $tr('trCityVisitDateDisplay').addEventListener('click',()=>showVisitPicker('city'));
+$tr('buildTransportRequest').onclick=()=>{
   const required=['trCount','trArrivalFlight','trArrivalTime','trArrivalAirport','trCityHotel','trCityIn','trCityNights','trCityOut','trCityCheckout','trMakkahHotel','trMakkahIn','trMakkahOut','trMakkahCheckout','trDepartureFlight','trDepartureTime'];
   const missing=required.filter(id=>!$tr(id).value.trim());
   if(missing.length){$tr(missing[0]).focus();return alert('يرجى إكمال جميع المعلومات المطلوبة قبل تجهيز الرسالة.');}
