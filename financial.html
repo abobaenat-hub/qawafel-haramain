@@ -410,7 +410,7 @@ async function saveWalletTx(){
 </div>
 </section>
 <section id="dashboard">
-<div class="panel"><div class="sectionTitle"><h2>الصورة المالية الآن</h2><button class="btn primary" onclick="loadAll()">تحديث</button></div><div id="dashboardText" class="msg">جاري التحميل...</div></div>
+<div class="panel"><div class="sectionTitle"><h2>الصورة المالية الآن</h2><button class="btn primary" onclick="loadAll()">تحديث</button></div><div class="field" style="max-width:520px;margin:12px 0"><label for="dashboardProgram">اختر الرحلة لعرض الوارد والصرف الفعلي</label><select id="dashboardProgram" onchange="renderAll()"><option value="">جاري تحميل الرحلات...</option></select></div><div id="dashboardText" class="msg">جاري التحميل...</div></div>
 <div class="panel"><div class="sectionTitle"><h2>آخر الحركات</h2></div><div class="table"><table><thead><tr><th>التاريخ</th><th>الحركة</th><th>البيان</th><th>المبلغ</th><th>الرحلة</th></tr></thead><tbody id="recentRows"></tbody></table></div></div>
 </section>
 
@@ -757,6 +757,7 @@ function printSupplierStatement(){
  w.document.close();w.focus();setTimeout(()=>w.print(),300);
 }
 function fillPrograms(){
+ const dashboard=$('dashboardProgram');if(dashboard){const selected=dashboard.value||FOCUS_PROGRAM_ID||ACCOUNTING_PROGS[0]?.id||'';dashboard.innerHTML='<option value="">اختر الرحلة...</option>'+ACCOUNTING_PROGS.map(p=>'<option value="'+p.id+'">'+esc(p.title)+' — '+(p.departure_date||'')+'</option>').join('');dashboard.value=ACCOUNTING_PROGRAM_IDS.has(selected)?selected:(ACCOUNTING_PROGS[0]?.id||'');}
  ['inProgram','outProgram','pilgrimProgramFilter'].forEach(id=>{
   const el=$(id);if(!el)return;
   const cur=el.value,first=id==='pilgrimProgramFilter'?'<option value="">كل رحلات النظام الحالي</option>':'<option value="">بدون رحلة</option>';
@@ -1068,7 +1069,8 @@ function renderSharedExpenses(){
 function renderExpenses(O=officialTx()){fillExpenseProgramFilter();renderExpenseTable();}
 function actualExpenseIqd(O=officialTx()){const manual=O.filter(x=>x.direction==='out').reduce((s,x)=>s+financeAmountIqd(x),0);const wallet=WALLET_TX.filter(x=>x.transaction_type==='withdrawal').reduce((s,x)=>s+walletWithdrawalIqd(x),0);return manual+wallet}
 function dashboardTripAccounting(){
- const trip=PROGS.find(p=>String(p.departure_date||'').slice(0,10)==='2026-12-01');
+ const selected=$('dashboardProgram')?.value||FOCUS_PROGRAM_ID||ACCOUNTING_PROGS[0]?.id||'';
+ const trip=PROGS.find(p=>p.id===selected&&ACCOUNTING_PROGRAM_IDS.has(p.id));
  if(!trip)return {trip:null,transactions:[],wallet:[]};
  const transactions=TX.flatMap(x=>{
   const allocations=txProgramAllocations(x);
@@ -1090,9 +1092,9 @@ function renderAll(){
  $('inTotal').innerHTML=moneyByCurrency(tripIn);
  const tripWalletOut=tripAccounting.wallet.filter(x=>x.transaction_type==='withdrawal').map(x=>({...x,direction:'out'}));
  $('outTotal').innerHTML=moneyByCurrency([...tripOut,...tripWalletOut]);
- $('netTotal').innerHTML=netByCurrency(tripIn,tripOut);
- const tripLabel=tripAccounting.trip?esc(tripAccounting.trip.title)+' — 1/12/2026':'رحلة 1/12/2026 غير موجودة';
- $('dashboardText').innerHTML='<b>ملخص الحركة النقدية: '+tripLabel+'</b><br><span class="muted">الوارد الفعلي والصرف الفعلي وصافي حركة النقد في البطاقات أعلاه تخص رحلة 1/12/2026 فقط، ولا تشمل بقية الرحلات.</span>';
+ $('netTotal').innerHTML=netByCurrency(tripIn,[...tripOut,...tripWalletOut]);
+ const tripLabel=tripAccounting.trip?esc(tripAccounting.trip.title)+' — '+esc(tripAccounting.trip.departure_date||''):'اختر رحلة من القائمة';
+ $('dashboardText').innerHTML='<b>ملخص الحركة النقدية: '+tripLabel+'</b><br><span class="muted">الوارد الفعلي والصرف الفعلي وصافي حركة النقد في البطاقات أعلاه تخص الرحلة المختارة فقط. تُحتسب المصروفات المباشرة وحصص المصروفات المشتركة دون تكرار.</span>';
  $('dueTotal').innerHTML=moneyByCurrency(BOOK.map(b=>({amount:Math.max(0,Number(b.total_amount||0)-bookingPaid(b.id)),currency:bookingCurrency(b.id)})));
  $('txCount').textContent=TX.length+WALLET_TX.length;
  renderRecent(O);renderIncome();renderBookings();renderLedger(O);renderExpenses(O);renderSharedExpenses();renderTripFocus()
