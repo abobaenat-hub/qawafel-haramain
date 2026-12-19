@@ -1076,31 +1076,40 @@ html,body{margin:0;padding:0;background:#fff;font-family:Tahoma,Arial,sans-serif
 `;}
 async function printTripBaggageStickers(){if(!activeTrip?.id)return alert('افتح الرحلة أولاً.');if(activeTrip.travel_type!=='جو')return alert('ستيكر الحقيبة مخصص للرحلات الجوية.');const list=allProgramPilgrims||[];if(!list.length)return alert('لا يوجد معتمرون في هذه الرحلة.');if(!activeTrip.flight_number||!activeTrip.departure_airport||!activeTrip.arrival_airport){if(!confirm('بيانات الرحلة الجوية غير مكتملة. احفظها من تعديل الرحلة ثم أعد الطباعة. هل تريد المتابعة؟'))return;}const w=window.open('about:blank','_blank');if(!w)return alert('المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة للمنصة.');w.document.open();w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ستيكرات الحقائب</title><style>'+baggageStickerPrintCSS()+'</style></head><body><div id="bagPrint"></div></body></html>');w.document.close();const area=w.document.getElementById('bagPrint');const cards=list.map(x=>baggageStickerHtml(baggageStickerData(x)));for(let i=0;i<cards.length;i+=4){const page=w.document.createElement('section');page.className='baggage-page';for(const card of cards.slice(i,i+4)){const cell=w.document.createElement('div');cell.className='baggage-cell';cell.innerHTML=card;page.appendChild(cell);}while(page.children.length<4){const cell=w.document.createElement('div');cell.className='baggage-cell';page.appendChild(cell);}area.appendChild(page);}setTimeout(()=>{w.focus();w.print()},700);}
 async function zamzamStickerData(p){
- return {name:p.full_name||'—'};
+ return {name:p?.full_name||'—'};
 }
-function zamzamStickerHtml(d){
- const template=new URL('zamzam_sticker_template.png?v=234',location.href).href;
- return `<article class="zamzam-sticker" style="background-image:url('${template}')">
-   <div class="zamzam-name">${esc(d.name)}</div>
- </article>`;
+function zamzamStickerHtml(d,index){
+ // The uploaded artwork is a complete A4 portrait sheet with two original stickers side by side.
+ const x=index===0?'2.7%':'52.7%';
+ return `<div class="zamzam-name" style="left:${x}">${esc(d.name)}</div>`;
 }
 function zamzamPrintCSS(){return `
-*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;font-family:Tahoma,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}.zamzam-page{position:relative;width:210mm;height:297mm;margin:0 auto;display:grid;grid-template-columns:105mm 105mm;grid-template-rows:297mm;page-break-after:always;break-after:page;background:#fff}.zamzam-sticker{width:105mm;height:297mm;position:relative;overflow:hidden;background-repeat:no-repeat;background-position:center;background-size:105mm 297mm;page-break-inside:avoid;break-inside:avoid}.zamzam-brand{position:absolute;z-index:30;top:0;left:0;width:100%;height:42mm;background:#fff;display:flex;align-items:center;justify-content:center;padding:4mm 12mm;border-bottom:.6mm solid #C9A16B}.zamzam-brand img{width:100%;height:33mm;object-fit:contain}.zamzam-cut{position:absolute;left:104.7mm;top:0;width:.6mm;height:297mm;border-left:.35mm dashed #555;z-index:50;pointer-events:none}.zamzam-cut:before,.zamzam-cut:after{content:'✂';position:absolute;left:-2.5mm;font-size:4mm;color:#555;background:#fff;line-height:1;padding:0 .5mm}.zamzam-cut:before{top:2mm}.zamzam-cut:after{bottom:2mm}.zamzam-name{position:absolute;left:10mm;top:193.5mm;width:85mm;height:17.8mm;display:flex;align-items:center;justify-content:center;text-align:center;color:#082d4f;background:#fff;font-weight:900;font-size:5.15mm;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;padding:1mm 3mm;z-index:21}@page{size:A4 portrait;margin:0}@media print{html,body{width:210mm;height:297mm;background:#fff}.zamzam-page{width:210mm;height:297mm}.zamzam-sticker{-webkit-print-color-adjust:exact;print-color-adjust:exact}.zamzam-cut{display:block}}`}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#fff;font-family:Tahoma,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.zamzam-page{position:relative;width:210mm;height:297mm;margin:0 auto;page-break-after:always;break-after:page;background:#fff url('/assets/ستيكر%20زمزم.jpeg') center center/210mm 297mm no-repeat}
+.zamzam-name{position:absolute;top:45.2%;width:44.5%;height:12.2%;display:flex;align-items:center;justify-content:center;text-align:center;color:#182B3F;font-weight:900;font-size:5.2mm;line-height:1.15;white-space:normal;overflow:hidden;overflow-wrap:anywhere;direction:rtl;padding:2mm 3mm;z-index:21}
+@page{size:A4 portrait;margin:0}
+@media print{html,body{width:210mm;height:297mm;background:#fff}.zamzam-page{width:210mm;height:297mm;background-size:210mm 297mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+`}
 async function openZamzamPrintWindow(cards,title){
  const w=window.open('about:blank','_blank');if(!w)return null;
  w.document.open();w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title||'ستيكرات زمزم')+'</title><style>'+zamzamPrintCSS()+'</style></head><body><div id="printArea"></div></body></html>');w.document.close();
  const area=w.document.getElementById('printArea');
  for(let i=0;i<cards.length;i+=2){
    const page=w.document.createElement('section');page.className='zamzam-page';
-   page.innerHTML=(cards[i]||'')+(cards[i+1]||'')+'<div class="zamzam-cut" aria-hidden="true"></div>';
+   page.innerHTML=(cards[i]||'')+(cards[i+1]||'');
    area.appendChild(page);
  }
- await waitBadgeImages(w);setTimeout(()=>{w.focus();w.print()},700);return w;
+ const template=new w.Image();template.src='/assets/ستيكر%20زمزم.jpeg';
+ try{await template.decode()}catch(e){w.close();throw new Error('تعذر تحميل ملف ستيكر زمزم الجديد من المنصة.')}
+ setTimeout(()=>{w.focus();w.print()},700);return w;
 }
 async function printTripZamzamStickers(){
- const list=allProgramPilgrims||[];if(!activeTrip||!list.length)return alert('لا يوجد معتمرون في هذه الرحلة.');
- const cards=[];for(const x of list)cards.push(zamzamStickerHtml(await zamzamStickerData(x)));
- await openZamzamPrintWindow(cards,'ستيكرات زمزم — '+(activeTrip.title||'قوافل الحرمين'));
+ if(!activeTrip?.id)return alert('افتح الرحلة أولاً.');
+ const list=allProgramPilgrims||[];if(!list.length)return alert('لا يوجد معتمرون في هذه الرحلة.');
+ const cards=[];for(const x of list)cards.push(zamzamStickerHtml(await zamzamStickerData(x),cards.length%2));
+ try{await openZamzamPrintWindow(cards,'ستيكرات زمزم — '+(activeTrip.title||'قوافل الحرمين'))}
+ catch(e){console.error('printTripZamzamStickers',e);alert(e?.message||'تعذر تجهيز ستيكرات زمزم.')}
 }
 function calcAgeForReport(birth){
  const d=birth?new Date(birth+'T00:00:00'):null; if(!d||Number.isNaN(d.getTime())) return null;
