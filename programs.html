@@ -648,14 +648,15 @@ async function printOriginalBadgePdfs(people,title){
  try{
   const PDFLib=await getBadgePdfLib(),template=await badgeTemplateBytes('front');
   const out=await PDFLib.PDFDocument.create(),A4={width:595.28,height:841.89};
-  const bw=198.43,bh=297.64;
+  const bw=198.43,bh=297.64,gap=11.34; // 4 mm white spacing between badges
+  const gridW=2*bw+gap,gridH=2*bh+gap;
   for(let i=0;i<people.length;i+=4){
    const page=out.addPage([A4.width,A4.height]);
    for(let k=0;k<Math.min(4,people.length-i);k++){
     show('جارٍ تجهيز الباج '+(i+k+1)+' من '+people.length+'…');
     const bytes=await makeOriginalBadge(people[i+k],template);
     const [embedded]=await out.embedPdf(bytes,[0]);
-    const col=k%2,row=Math.floor(k/2),xx=(A4.width-2*bw)/2+col*bw,yy=A4.height-(A4.height-2*bh)/2-(row+1)*bh;
+    const col=k%2,row=Math.floor(k/2),xx=(A4.width-gridW)/2+col*(bw+gap),yy=A4.height-(A4.height-gridH)/2-(row+1)*(bh+gap);
     page.drawPage(embedded,{x:xx,y:yy,width:bw,height:bh});
     // Fine dashed trim guide, aligned to the exact 7 × 10.5 cm badge edge.
     page.drawRectangle({x:xx,y:yy,width:bw,height:bh,borderColor:PDFLib.rgb(.66,.69,.72),borderWidth:.55,borderDashArray:[3,2]});
