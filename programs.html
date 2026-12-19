@@ -597,7 +597,7 @@ async function getBadgePdfLib(){
  return badgePdfLibPromise;
 }
 async function badgeTemplateBytes(side){
- const file=side==='back'?'باج المعتمر — الوجه الخلفي (7×10.5 سم).pdf':'باج المعتمر — الوجه الأمامي (7×10.5 سم).pdf';
+ const file=side==='back'?'باج المعتمر — الوجه الخلفي (7×10.5 سم).pdf':'باج المعتمر فارغ — للتعبئة (7×10.5 سم).pdf';
  const r=await fetch('/public/assets/'+encodeURIComponent(file),{cache:'no-store'});
  if(!r.ok)throw new Error('ملف الباج الأصلي غير متاح في المنصة: '+file);
  return new Uint8Array(await r.arrayBuffer());
@@ -608,7 +608,7 @@ async function makeOriginalBadge(p){
  const c=document.createElement('canvas');c.width=1000;c.height=1500;const x=c.getContext('2d');
  const d=await tripBadgeData(p);
  // Cover only the sample placeholders; the original artwork remains untouched.
- x.fillStyle='#fff';x.fillRect(330,292,340,390);x.fillRect(185,700,630,125);x.fillRect(45,825,445,295);
+ // The approved blank front template has no sample fields to mask.
  x.fillStyle='#182b3f';x.textBaseline='middle';x.direction='rtl';
  const drawFit=(value,cx,cy,maxWidth,baseSize,weight='normal')=>{
   let size=baseSize;x.textAlign='center';
