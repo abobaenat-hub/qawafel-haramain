@@ -789,15 +789,10 @@ async function passportStickerTemplateBytes(){
  return passportStickerTemplatePromise;
 }
 function passportStickerData(p){
- const photo=p?.photo_url||p?._photo_url||'';
- const qrValue=p?.profile_code||p?.passport_number||p?.id||'';
- return {name:p?.full_name||'—',passport:p?.passport_number||'',profile:p?.profile_code||'—',photo,qr:'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=2&data='+encodeURIComponent(qrValue)};
-}
-async function passportStickerImage(url,timeout=12000){
- return await Promise.race([
-  new Promise((resolve,reject)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('تعذر تحميل صورة'));im.src=url}),
-  new Promise((_,reject)=>setTimeout(()=>reject(new Error('انتهت مهلة تحميل الصورة')),timeout))
- ]);
+ const rawDate=activeTrip?.departure_date||activeTrip?.departure||activeTrip?.start_date||'';
+ let tripDate=rawDate;
+ if(rawDate){const dt=new Date(rawDate+'T00:00:00');if(!Number.isNaN(dt.getTime()))tripDate=dt.toLocaleDateString('en-GB');}
+ return {name:p?.full_name||'—',passport:p?.passport_number||'—',tripDate:tripDate||'—',phone:p?.phone||'—'};
 }
 async function makePassportStickerPdf(p,templateBytes){
  const PDFLib=await getBadgePdfLib(),bytes=templateBytes||await passportStickerTemplateBytes();
@@ -806,24 +801,17 @@ async function makePassportStickerPdf(p,templateBytes){
  canvas.width=Math.round(size.width*scale);canvas.height=Math.round(size.height*scale);
  const ctx=canvas.getContext('2d');if(!ctx)throw new Error('تعذر تجهيز بيانات ستيكر الجواز.');
  ctx.scale(scale,scale);ctx.direction='rtl';ctx.textBaseline='middle';ctx.fillStyle='#182B3F';
- const W=size.width,H=size.height;
  const fit=(value,x,y,maxWidth,fontSize,align='center',color='#182B3F')=>{
   let n=fontSize;ctx.textAlign=align;ctx.fillStyle=color;
   do{ctx.font='bold '+n+'px Tahoma,Arial';if(ctx.measureText(String(value||'—')).width<=maxWidth)break;n--}while(n>8);
   ctx.fillText(String(value||'—'),x,y,maxWidth);
  };
  const d=passportStickerData(p);
- // Variable fields are placed over the original blank sticker without redrawing its artwork.
- try{
-  if(d.photo){const im=await passportStickerImage(d.photo);const box={x:54,y:112,w:112,h:142};const k=Math.max(box.w/im.width,box.h/im.height),w=im.width*k,h=im.height*k;ctx.save();ctx.beginPath();ctx.roundRect(box.x,box.y,box.w,box.h,8);ctx.clip();ctx.drawImage(im,box.x+(box.w-w)/2,box.y+(box.h-h)/2,w,h);ctx.restore()}
- }catch(e){console.warn('Passport sticker photo skipped',d.name,e)}
+ // Keep the original template artwork and its printed QR exactly as supplied.
  fit(d.name,337,132,290,24);
  fit(d.passport,337,226,300,18);
- fit(d.profile,337,278,300,16);
- try{
-  const qr=await passportStickerImage(d.qr,10000);
-  ctx.drawImage(qr,535,105,105,105);
- }catch(e){console.warn('Passport sticker QR could not load',d.name,e);fit(d.profile,587,157,100,10)}
+ fit(d.tripDate,337,278,300,16);
+ fit(d.phone,337,330,300,16);
  const png=await doc.embedPng(canvas.toDataURL('image/png'));
  page.drawImage(png,{x:0,y:0,width:size.width,height:size.height});
  return await doc.save();
