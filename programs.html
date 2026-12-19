@@ -618,7 +618,7 @@ $tr('buildTransportRequest').onclick=()=>{
   const btn=$tr('printTransportRequestOfficial'),oldLabel=btn.textContent;
   btn.disabled=true;btn.textContent='جارٍ تجهيز الفورمة…';
   try{
-   const pdfUrl='/assets/فورمة-قوافل-الحرمين-للمطبعة.pdf';
+   const pdfUrl='/public/assets/'+encodeURIComponent('فورمة-قوافل-الحرمين-للمطبعة.pdf');
    const loadScript=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('تعذر تحميل مكتبة عرض الفورمة الرسمية'));document.head.appendChild(s)});
    if(!window.pdfjsLib)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
    const pdfjs=window.pdfjsLib;pdfjs.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
