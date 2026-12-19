@@ -478,6 +478,7 @@ async function openTransportRequest(){
    if(makkahHotels.length)makkahHotel=makkahHotels.join('، ');
   }
  }catch(e){console.warn('transport hotel prefill',e)}
+ const timeOptions=(selected='')=>Array.from({length:96},(_,i)=>{const h=String(Math.floor(i/4)).padStart(2,'0'),m=String((i%4)*15).padStart(2,'0'),v=h+':'+m;return '<option value="'+v+'" '+(v===selected?'selected':'')+'>'+v+'</option>';}).join('');
  const modal=document.createElement('div');
  modal.id='transportRequestModal';
  modal.style.cssText='position:fixed;inset:0;z-index:100300;background:#0009;display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl';
@@ -494,23 +495,23 @@ async function openTransportRequest(){
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
    <label>عدد الأفراد حسب ملف الطيران (Excel)<input id="trCount" type="number" min="0" step="1" placeholder="أدخل العدد كما يظهر في ملف شركة الطيران" required></label>
    <label>رقم رحلة الوصول<input id="trArrivalFlight" placeholder="رقم الرحلة" required></label>
-   <label>وقت الوصول<input id="trArrivalTime" type="text" inputmode="numeric" placeholder="HH:MM" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="أدخل الوقت بنظام 24 ساعة، مثال 08:30" required></label>
+   <label>وقت الوصول<select id="trArrivalTime" required><option value="">اختر الوقت</option>${timeOptions()}</select></label>
    <label>اسم مطار الوصول<input id="trArrivalAirport" value="مطار الأمير محمد بن عبدالعزيز الدولي – المدينة المنورة" required></label>
    <label>اسم فندق المدينة<input id="trCityHotel" value="${cityHotel.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}" required></label>
    <label>تاريخ دخول فندق المدينة<input id="trCityIn" type="date" value="${p.departure_date||''}" required></label>
    <label>عدد ليالي المدينة<input id="trCityNights" type="number" min="0" step="1" value="${Number(p.city_nights||0)}" required></label>
    <label>تاريخ الخروج من فندق المدينة<input id="trCityOut" type="date" required></label>
-   <label>وقت تسجيل المغادرة من المدينة (24 ساعة)<input id="trCityCheckout" type="text" inputmode="numeric" placeholder="14:00" value="14:00" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="أدخل الوقت بنظام 24 ساعة، مثال 14:00" required></label>
+   <label>وقت تسجيل المغادرة من المدينة (24 ساعة)<select id="trCityCheckout" required>${timeOptions('14:00')}</select></label>
    <label>اسم فندق مكة<input id="trMakkahHotel" value="${makkahHotel.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}" required></label>
    <label>تاريخ دخول فندق مكة<input id="trMakkahIn" type="date" required></label>
    <label>تاريخ الخروج من فندق مكة<input id="trMakkahOut" type="date" value="${p.return_date||''}" required></label>
-   <label>وقت تسجيل المغادرة من مكة (24 ساعة)<input id="trMakkahCheckout" type="text" inputmode="numeric" placeholder="14:00" value="14:00" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="أدخل الوقت بنظام 24 ساعة، مثال 14:00" required></label>
+   <label>وقت تسجيل المغادرة من مكة (24 ساعة)<select id="trMakkahCheckout" required>${timeOptions('14:00')}</select></label>
    <label>رقم رحلة المغادرة<input id="trDepartureFlight" placeholder="رقم الرحلة" required></label>
-   <label>وقت الإقلاع<input id="trDepartureTime" type="text" inputmode="numeric" placeholder="HH:MM" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="أدخل الوقت بنظام 24 ساعة، مثال 08:30" required></label>
+   <label>وقت الإقلاع<select id="trDepartureTime" required><option value="">اختر الوقت</option>${timeOptions()}</select></label>
    <label>تاريخ مزارات مكة<input id="trMakkahVisitDateDisplay" type="text" placeholder="اختر يوماً من أيام الإقامة" readonly><input id="trMakkahVisitDate" type="hidden"></label>
-   <label>ساعة مزارات مكة<input id="trMakkahVisitTime" type="text" inputmode="numeric" placeholder="HH:MM" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="أدخل الوقت بنظام 24 ساعة، مثال 08:30"></label>
+   <label>ساعة مزارات مكة<select id="trMakkahVisitTime"><option value="">اختر الوقت</option>${timeOptions()}</select></label>
    <label>تاريخ مزارات المدينة<input id="trCityVisitDateDisplay" type="text" placeholder="اختر يوماً من أيام الإقامة" readonly><input id="trCityVisitDate" type="hidden"></label>
-   <label>ساعة مزارات المدينة<input id="trCityVisitTime" type="text" inputmode="numeric" placeholder="HH:MM" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="أدخل الوقت بنظام 24 ساعة، مثال 08:30"></label>
+   <label>ساعة مزارات المدينة<select id="trCityVisitTime"><option value="">اختر الوقت</option>${timeOptions()}</select></label>
   </div>
   <div style="font-size:11px;color:#71808a;line-height:1.8;margin-top:10px">مطار المغادرة ثابت: مطار بغداد الدولي. تاريخ الإقلاع يُعبّأ بتاريخ السفر المسجل للرحلة. تاريخ خروج المدينة يُحسب من تاريخ الدخول وعدد الليالي، ووقت تسجيل المغادرة الافتراضي 14:00 بنظام 24 ساعة.</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button type="button" id="buildTransportRequest" class="btn primary">تجهيز الرسالة</button></div>
