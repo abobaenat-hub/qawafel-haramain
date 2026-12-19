@@ -462,76 +462,104 @@ function renderTripPilgrims(){
 async function openTransportRequest(){
  if(!activeTrip?.id)return alert('افتح الرحلة أولاً.');
  const p=activeTrip;
- let count=''; let cityHotel=p.city_hotel||''; let makkahHotel=p.makkah_hotel||'';
+ let cityHotel=p.city_hotel||'', makkahHotel=p.makkah_hotel||'';
  try{
-  const [br,pr]=await Promise.all([
-   db.from('bookings').select('id,status').eq('program_id',p.id),
-   db.from('program_packages').select('city_hotel,makkah_hotel,name').eq('program_id',p.id).eq('active',true)
-  ]);
-  if(!br.error){
-   const ids=(br.data||[]).filter(x=>x.status!=='cancelled').map(x=>x.id);
-   if(ids.length){
-    const people=await db.from('pilgrims').select('id').in('booking_id',ids);
-    if(!people.error)count=String((people.data||[]).length);
-   }else count='0';
+  const {data:packages,error}=await db.from('program_packages').select('city_hotel,makkah_hotel,name').eq('program_id',p.id);
+  if(!error){
+   const pack=(packages||[]).find(x=>x.city_hotel||x.makkah_hotel)||packages?.[0];
+   if(pack){cityHotel=cityHotel||pack.city_hotel||'';makkahHotel=makkahHotel||pack.makkah_hotel||'';}
   }
-  const pack=(pr.data||[])[0];
-  if(pack){cityHotel=cityHotel||pack.city_hotel||'';makkahHotel=makkahHotel||pack.makkah_hotel||'';}
- }catch(e){console.warn('transport request prefill',e)}
- const date=v=>v||'';
- const msgText=`*طلب نقل*
-رقم المجموعة في النظام: ${p.title||''}
+ }catch(e){console.warn('transport hotel prefill',e)}
+ const modal=document.createElement('div');
+ modal.id='transportRequestModal';
+ modal.style.cssText='position:fixed;inset:0;z-index:100300;background:#0009;display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl';
+ modal.innerHTML=`<section style="width:min(820px,100%);max-height:94vh;overflow:auto;background:#fff;border-radius:18px;padding:18px;box-shadow:0 20px 60px #0005">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0;color:#182B3F">🚎 استكمال معلومات طلب النقل</h3><button type="button" id="closeTransportRequest" class="btn ghost">إغلاق ✕</button></div>
+  <p style="font-size:13px;color:#687783;line-height:1.9">يرجى إكمال المعلومات الناقصة أدناه. بعد إكمالها اضغط «تجهيز الرسالة» لتصبح رسالة طلب النقل جاهزة للنسخ والإرسال.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+   <label>عدد الأفراد حسب ملف الطيران (Excel)<input id="trCount" type="number" min="0" step="1" placeholder="أدخل العدد كما يظهر في ملف شركة الطيران" required></label>
+   <label>رقم رحلة الوصول<input id="trArrivalFlight" placeholder="رقم الرحلة" required></label>
+   <label>وقت الوصول<input id="trArrivalTime" type="time" required></label>
+   <label>اسم مطار الوصول<input id="trArrivalAirport" placeholder="أدخل اسم المطار الصحيح" required></label>
+   <label>اسم فندق المدينة<input id="trCityHotel" value="${cityHotel.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}" required></label>
+   <label>تاريخ دخول فندق المدينة<input id="trCityIn" type="date" value="${p.departure_date||''}" required></label>
+   <label>عدد ليالي المدينة<input id="trCityNights" type="number" min="0" step="1" value="${Number(p.city_nights||0)}" required></label>
+   <label>تاريخ الخروج من فندق المدينة<input id="trCityOut" type="date" required></label>
+   <label>وقت تسجيل المغادرة من المدينة<input id="trCityCheckout" type="time" value="14:00" required></label>
+   <label>اسم فندق مكة<input id="trMakkahHotel" value="${makkahHotel.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}" required></label>
+   <label>تاريخ دخول فندق مكة<input id="trMakkahIn" type="date" required></label>
+   <label>تاريخ الخروج من فندق مكة<input id="trMakkahOut" type="date" value="${p.return_date||''}" required></label>
+   <label>وقت تسجيل المغادرة من مكة<input id="trMakkahCheckout" type="time" value="14:00" required></label>
+   <label>رقم رحلة المغادرة<input id="trDepartureFlight" placeholder="رقم الرحلة" required></label>
+   <label>وقت الإقلاع<input id="trDepartureTime" type="time" required></label>
+   <label>تاريخ مزارات مكة<input id="trMakkahVisitDate" type="date"></label>
+   <label>ساعة مزارات مكة<input id="trMakkahVisitTime" type="time"></label>
+   <label>تاريخ مزارات المدينة<input id="trCityVisitDate" type="date"></label>
+   <label>ساعة مزارات المدينة<input id="trCityVisitTime" type="time"></label>
+  </div>
+  <div style="font-size:11px;color:#71808a;line-height:1.8;margin-top:10px">مطار المغادرة ثابت: مطار بغداد الدولي. تاريخ الإقلاع يُعبّأ بتاريخ السفر المسجل للرحلة. تاريخ خروج المدينة يُحسب من تاريخ الدخول وعدد الليالي، ووقت المغادرة الافتراضي 2:00 ظهراً.</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button type="button" id="buildTransportRequest" class="btn primary">تجهيز الرسالة</button></div>
+  <div id="transportRequestResult" class="hidden" style="margin-top:14px"><h4 style="margin:0 0 8px;color:#182B3F">الرسالة الجاهزة</h4><textarea id="transportRequestText" style="width:100%;min-height:420px;white-space:pre-wrap;line-height:1.8;font-family:Tahoma,Arial,sans-serif"></textarea><button type="button" id="copyTransportRequest" class="btn primary" style="margin-top:10px">📋 نسخ الرسالة</button><div id="transportRequestFeedback" style="font-size:12px;margin-top:8px;color:#16805c"></div></div>
+ </section>`;
+ document.body.appendChild(modal);
+ const $tr=id=>modal.querySelector('#'+id);
+ const close=()=>modal.remove();
+ $tr('closeTransportRequest').onclick=close;
+ modal.addEventListener('click',e=>{if(e.target===modal)close()});
+ const addDays=(value,n)=>{if(!value)return '';const d=new Date(value+'T12:00:00');if(Number.isNaN(d.getTime()))return '';d.setDate(d.getDate()+Number(n||0));return d.toISOString().slice(0,10)};
+ const syncCityDates=()=>{const out=addDays($tr('trCityIn').value,$tr('trCityNights').value);$tr('trCityOut').value=out;$tr('trMakkahIn').value=out;};
+ $tr('trCityIn').addEventListener('change',syncCityDates);
+ $tr('trCityNights').addEventListener('input',syncCityDates);
+ syncCityDates();
+ $tr('buildTransportRequest').onclick=()=>{
+  const required=['trCount','trArrivalFlight','trArrivalTime','trArrivalAirport','trCityHotel','trCityIn','trCityNights','trCityOut','trCityCheckout','trMakkahHotel','trMakkahIn','trMakkahOut','trMakkahCheckout','trDepartureFlight','trDepartureTime'];
+  const missing=required.filter(id=>!$tr(id).value.trim());
+  if(missing.length){$tr(missing[0]).focus();return alert('يرجى إكمال جميع المعلومات المطلوبة قبل تجهيز الرسالة.');}
+  const val=id=>$tr(id).value.trim();
+  const msgText=`*طلب نقل*
+رقم المجموعة في النظام:
 
-عدد المعتمرين: ${count}
+عدد المعتمرين: ${val('trCount')}
 
 🚎 شركة النقل: حسين محمد حجازي للنقل البري
-تاريخ الوصول: ${date(p.departure_date)}
-🛬 رقم رحلة الوصول: ${p.flight_number||''}
-وقت الوصول:
-اسم مطار الوصول: ${p.arrival_airport||''}
+تاريخ الوصول: ${p.departure_date||val('trCityIn')}
+🛬 رقم رحلة الوصول: ${val('trArrivalFlight')}
+وقت الوصول: ${val('trArrivalTime')}
+اسم مطار الوصول: ${val('trArrivalAirport')}
 
-🏨 اسم الفندق: المدينة المنورة: ${cityHotel}
-تاريخ الدخول:
-تاريخ الخروج:
-وقت تسجيل المغادرة:
+🏨 اسم الفندق: المدينة المنورة: ${val('trCityHotel')}
+تاريخ الدخول: ${val('trCityIn')}
+تاريخ الخروج: ${val('trCityOut')}
+وقت تسجيل المغادرة: ${val('trCityCheckout')}
 
-🏨 اسم الفندق: مكة المكرمة: ${makkahHotel}
-تاريخ الدخول:
-تاريخ الخروج:
-وقت تسجيل المغادرة:
+🏨 اسم الفندق: مكة المكرمة: ${val('trMakkahHotel')}
+تاريخ الدخول: ${val('trMakkahIn')}
+تاريخ الخروج: ${val('trMakkahOut')}
+وقت تسجيل المغادرة: ${val('trMakkahCheckout')}
 
-✈️ اسم مطار المغادرة: ${p.departure_airport||''}
-تاريخ الإقلاع: ${date(p.return_date)}
-رقم الرحلة:
-وقت الإقلاع:
+✈️ اسم مطار المغادرة: مطار بغداد الدولي
+تاريخ الإقلاع: ${p.departure_date||''}
+رقم الرحلة: ${val('trDepartureFlight')}
+وقت الإقلاع: ${val('trDepartureTime')}
 
 مزارات مكة المكرمة
-التاريخ:
-الساعة:
+التاريخ: ${val('trMakkahVisitDate')}
+الساعة: ${val('trMakkahVisitTime')}
 
 🔰 مزارات المدينة المنورة
-التاريخ:
-الساعة:
+التاريخ: ${val('trCityVisitDate')}
+الساعة: ${val('trCityVisitTime')}
 
 اسم المشرف: ${p.supervisor_name||''}
 رقم المشرف: ${p.supervisor_phone||''}`;
- let modal=document.getElementById('transportRequestModal');
- if(!modal){
-  modal=document.createElement('div');modal.id='transportRequestModal';
-  modal.style.cssText='position:fixed;inset:0;z-index:100300;background:#0009;display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl';
-  modal.innerHTML='<section style="width:min(720px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:18px;padding:18px;box-shadow:0 20px 60px #0005"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0;color:#182B3F">🚎 طلب تجهيز باص للمعتمرين</h3><button type="button" id="closeTransportRequest" class="btn ghost">إغلاق ✕</button></div><p style="font-size:12px;color:#687783;line-height:1.8">عبّئ الحقول الناقصة أو عدّل أي معلومة، ثم انسخ الرسالة وأرسلها لشركة النقل.</p><textarea id="transportRequestText" style="width:100%;min-height:440px;white-space:pre-wrap;line-height:1.8;font-family:Tahoma,Arial,sans-serif"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" id="copyTransportRequest" class="btn primary">📋 نسخ الرسالة</button><button type="button" id="closeTransportRequest2" class="btn ghost">إغلاق</button></div><div id="transportRequestFeedback" style="font-size:12px;margin-top:8px;color:#16805c"></div></section>';
-  document.body.appendChild(modal);
-  const close=()=>modal.remove();
-  modal.querySelector('#closeTransportRequest').onclick=close;
-  modal.querySelector('#closeTransportRequest2').onclick=close;
-  modal.addEventListener('click',e=>{if(e.target===modal)close()});
-  modal.querySelector('#copyTransportRequest').onclick=async()=>{
-   const value=modal.querySelector('#transportRequestText').value;
-   try{await navigator.clipboard.writeText(value);modal.querySelector('#transportRequestFeedback').textContent='تم نسخ الرسالة. يمكنك إرسالها الآن.'}
-   catch(e){const ta=modal.querySelector('#transportRequestText');ta.focus();ta.select();modal.querySelector('#transportRequestFeedback').textContent='تعذر النسخ التلقائي؛ تم تحديد النص، انسخه يدوياً.'}
-  };
- }
- modal.querySelector('#transportRequestText').value=msgText;
+  $tr('transportRequestText').value=msgText;
+  $tr('transportRequestResult').classList.remove('hidden');
+  $tr('transportRequestResult').scrollIntoView({behavior:'smooth',block:'start'});
+ };
+ $tr('copyTransportRequest').onclick=async()=>{
+  try{await navigator.clipboard.writeText($tr('transportRequestText').value);$tr('transportRequestFeedback').textContent='تم نسخ الرسالة. يمكنك إرسالها الآن.'}
+  catch(e){$tr('transportRequestText').focus();$tr('transportRequestText').select();$tr('transportRequestFeedback').textContent='تعذر النسخ التلقائي؛ تم تحديد النص، انسخه يدوياً.'}
+ };
 }
 function openPilgrimFromTrip(id){window.location.href='./pilgrims.html?open='+encodeURIComponent(id)+(activeTrip?.id?'&program='+encodeURIComponent(activeTrip.id):'')+'#profile'}
 async function openTripPilgrims(id){
