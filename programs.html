@@ -462,6 +462,8 @@ function renderTripPilgrims(){
 async function openTransportRequest(){
  if(!activeTrip?.id)return alert('افتح الرحلة أولاً.');
  const p=activeTrip;
+ let transportSupervisors=[];
+ try{const {data,error}=await db.rpc('get_supervisor_directory');if(!error){const rows=typeof data==='string'?JSON.parse(data):data;transportSupervisors=Array.isArray(rows)?rows.filter(x=>x.active!==false):[];}else console.warn('transport supervisor directory',error);}catch(e){console.warn('transport supervisor directory',e)}
  let cityHotel=p.city_hotel||'', makkahHotel=p.makkah_hotel||'';
  try{
   const {data:packages,error}=await db.from('program_packages').select('city_hotel,makkah_hotel,name').eq('program_id',p.id);
@@ -478,6 +480,13 @@ async function openTransportRequest(){
  modal.innerHTML=`<section style="width:min(820px,100%);max-height:94vh;overflow:auto;background:#fff;border-radius:18px;padding:18px;box-shadow:0 20px 60px #0005">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0;color:#182B3F">🚎 استكمال معلومات طلب النقل</h3><button type="button" id="closeTransportRequest" class="btn ghost">إغلاق ✕</button></div>
   <p style="font-size:13px;color:#687783;line-height:1.9">يرجى إكمال المعلومات الناقصة أدناه. بعد إكمالها اضغط «تجهيز الرسالة» لتصبح رسالة طلب النقل جاهزة للنسخ والإرسال.</p>
+  <label style="display:block;margin:12px 0">اختيار مشرف الرحلة
+   <select id="trSupervisor" required style="width:100%;padding:11px;border:1px solid #ccd6dc;border-radius:9px;background:#fff">
+    <option value="">— اختر المشرف —</option>
+    ${transportSupervisors.map(x=>'<option value="'+String(x.id).replace(/"/g,'&quot;')+'">'+String(x.full_name||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+' — '+String(x.phone||'بدون رقم هاتف').replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</option>').join('')}
+   </select>
+  </label>
+  <div style="font-size:12px;color:#64748b;margin:-4px 0 10px">${transportSupervisors.length?'اختر المشرف ليُدرج اسمه ورقم هاتفه تلقائياً في الرسالة.':'لا توجد قائمة مشرفين متاحة حالياً.'}</div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
    <label>عدد الأفراد حسب ملف الطيران (Excel)<input id="trCount" type="number" min="0" step="1" placeholder="أدخل العدد كما يظهر في ملف شركة الطيران" required></label>
    <label>رقم رحلة الوصول<input id="trArrivalFlight" placeholder="رقم الرحلة" required></label>
@@ -542,6 +551,8 @@ async function openTransportRequest(){
   $tr('trMakkahVisitDateDisplay').addEventListener('click',()=>showVisitPicker('makkah'));
   $tr('trCityVisitDateDisplay').addEventListener('click',()=>showVisitPicker('city'));
 $tr('buildTransportRequest').onclick=()=>{
+  const selectedSupervisor=transportSupervisors.find(x=>String(x.id)===$tr('trSupervisor').value);
+  if(!selectedSupervisor){$tr('trSupervisor').focus();return alert('يرجى اختيار مشرف الرحلة قبل تجهيز طلب النقل.');}
   const required=['trCount','trArrivalFlight','trArrivalTime','trArrivalAirport','trCityHotel','trCityIn','trCityNights','trCityOut','trCityCheckout','trMakkahHotel','trMakkahIn','trMakkahOut','trMakkahCheckout','trDepartureFlight','trDepartureTime'];
   const missing=required.filter(id=>!$tr(id).value.trim());
   if(missing.length){$tr(missing[0]).focus();return alert('يرجى إكمال جميع المعلومات المطلوبة قبل تجهيز الرسالة.');}
@@ -580,8 +591,8 @@ $tr('buildTransportRequest').onclick=()=>{
 التاريخ: ${val('trCityVisitDate')}
 الساعة: ${val('trCityVisitTime')}
 
-اسم المشرف: ${p.supervisor_name||''}
-رقم المشرف: ${p.supervisor_phone||''}`;
+اسم المشرف: ${selectedSupervisor.full_name||''}
+رقم المشرف: ${selectedSupervisor.phone||''}`;
   $tr('transportRequestText').value=msgText;
   $tr('transportRequestResult').classList.remove('hidden');
   $tr('transportRequestResult').scrollIntoView({behavior:'smooth',block:'start'});
