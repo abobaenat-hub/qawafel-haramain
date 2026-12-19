@@ -630,29 +630,50 @@ $tr('buildTransportRequest').onclick=()=>{
    const escapeHtml=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
    const win=window.open('','_blank');
    if(!win)throw new Error('يرجى السماح بالنوافذ المنبثقة لهذا الموقع ثم إعادة المحاولة.');
-   const lines=message.replace(/\\r/g,'').split('\\n').map(x=>x.trim()).filter(Boolean);
-   const sections=[];let current={title:'بيانات الطلب',items:[]};sections.push(current);
-   const headings=[
-    ['بيانات المجموعة',/^\\*?طلب نقل\\*?$/],
-    ['الوصول إلى المدينة',/^(🛬|تاريخ الوصول:|رقم رحلة الوصول:)/],
-    ['الإقامة في المدينة المنورة',/^(🏨 اسم الفندق: المدينة المنورة|اسم الفندق: المدينة|تاريخ الدخول:)/],
-    ['الإقامة في مكة المكرمة',/^(🏨 اسم الفندق: مكة المكرمة|اسم الفندق: مكة)/],
-    ['المغادرة من بغداد',/^(✈️ اسم مطار المغادرة|تاريخ الإقلاع:|رقم الرحلة:)/],
-    ['مزارات مكة المكرمة',/^مزارات مكة المكرمة$/],
-    ['مزارات المدينة المنورة',/^(🔰 )?مزارات المدينة المنورة$/],
-    ['مشرف الرحلة',/^اسم المشرف:/]
+   const lines=message.replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean);
+   const sections=[];
+   const definitions=[
+    {title:'بيانات المجموعة',test:/^(?:\*?طلب نقل\*?|رقم المجموعة في النظام:|عدد المعتمرين:|🚎)/},
+    {title:'الوصول إلى المدينة',test:/^(?:تاريخ الوصول:|🛬 رقم رحلة الوصول:|وقت الوصول:|اسم مطار الوصول:)/},
+    {title:'الإقامة في المدينة المنورة',test:/^🏨 اسم الفندق: المدينة المنورة:/},
+    {title:'الإقامة في مكة المكرمة',test:/^🏨 اسم الفندق: مكة المكرمة:/},
+    {title:'المغادرة من بغداد',test:/^(?:✈️ اسم مطار المغادرة:|تاريخ الإقلاع:|رقم الرحلة:|وقت الإقلاع:)/},
+    {title:'مزارات مكة المكرمة',test:/^مزارات مكة المكرمة$/},
+    {title:'مزارات المدينة المنورة',test:/^🔰 مزارات المدينة المنورة$/},
+    {title:'مشرف الرحلة',test:/^(?:اسم المشرف:|رقم المشرف:)/}
    ];
-   for(const line of lines){
-    const heading=headings.find(([,re])=>re.test(line));
-    if(heading){current={title:heading[0],items:[]};sections.push(current);if(!line.includes(':'))continue;}
-    const clean=line.replace(/^\\*|\\*$/g,'');
-    const colon=clean.indexOf(':');
-    if(colon>0)current.items.push({label:clean.slice(0,colon).replace(/^[^\\p{L}\\p{N}]+/u,'').trim(),value:clean.slice(colon+1).trim()||'—'});
-    else current.items.push({label:'',value:clean});
+   const byTitle=new Map();
+   const getSection=title=>{if(!byTitle.has(title)){const x={title,items:[]};byTitle.set(title,x);sections.push(x);}return byTitle.get(title);};
+   let current=getSection('بيانات المجموعة');
+   for(const raw of lines){
+    const line=raw.replace(/^\*|\*$/g,'').trim();
+    if(!line)continue;
+    if(line==='طلب نقل')continue;
+    if(line==='مزارات مكة المكرمة'){current=getSection('مزارات مكة المكرمة');continue;}
+    if(line==='🔰 مزارات المدينة المنورة'){current=getSection('مزارات المدينة المنورة');continue;}
+    const hotelCity=line.match(/^🏨 اسم الفندق:\s*(المدينة المنورة|مكة المكرمة):\s*(.*)$/);
+    if(hotelCity){current=getSection(hotelCity[1]==='المدينة المنورة'?'الإقامة في المدينة المنورة':'الإقامة في مكة المكرمة');current.items.push({label:'اسم الفندق',value:hotelCity[2]||'—'});continue;}
+    if(line.startsWith('تاريخ الدخول:')||line.startsWith('تاريخ الخروج:')||line.startsWith('وقت تسجيل المغادرة:')){
+      if(!current.title.includes('الإقامة')) current=getSection('الإقامة في المدينة المنورة');
+    }
+    if(line.startsWith('التاريخ:')||line.startsWith('الساعة:')){
+      if(!current.title.startsWith('مزارات'))current=getSection('مزارات مكة المكرمة');
+    }
+    if(line.startsWith('اسم المشرف:')||line.startsWith('رقم المشرف:'))current=getSection('مشرف الرحلة');
+    if(line.startsWith('✈️ اسم مطار المغادرة:')||line.startsWith('تاريخ الإقلاع:')||line.startsWith('رقم الرحلة:')||line.startsWith('وقت الإقلاع:'))current=getSection('المغادرة من بغداد');
+    if(line.startsWith('تاريخ الوصول:')||line.startsWith('🛬 رقم رحلة الوصول:')||line.startsWith('وقت الوصول:')||line.startsWith('اسم مطار الوصول:'))current=getSection('الوصول إلى المدينة');
+    if(line.startsWith('عدد المعتمرين:')||line.startsWith('رقم المجموعة في النظام:')||line.startsWith('🚎 شركة النقل:'))current=getSection('بيانات المجموعة');
+    const p=line.indexOf(':');
+    if(p>0){
+      const label=line.slice(0,p).replace(/^[^\p{L}\p{N}]+/u,'').trim();
+      const value=line.slice(p+1).trim();
+      current.items.push({label:label||'التفاصيل',value:value||'—'});
+    }else current.items.push({label:'',value:line});
    }
-   const htmlSections=sections.filter(s=>s.items.length).map(s=>'<section class="group"><h2>'+escapeHtml(s.title)+'</h2><table><tbody>'+s.items.map(x=>'<tr>'+(x.label?'<th>'+escapeHtml(x.label)+'</th>':'')+'<td>'+escapeHtml(x.value)+'</td></tr>').join('')+'</tbody></table></section>').join('');
+   const esc=s=>escapeHtml(String(s??'—'));
+   const htmlSections=sections.filter(s=>s.items.length).map((s,i)=>'<section class="group"><h2><span class="section-no">'+String(i+1).padStart(2,'0')+'</span>'+esc(s.title)+'</h2><table><tbody>'+s.items.map(x=>'<tr><th>'+esc(x.label||'ملاحظة')+'</th><td>'+esc(x.value)+'</td></tr>').join('')+'</tbody></table></section>').join('');
    win.document.open();
-   win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>طلب نقل — قوافل الحرمين</title><style>@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Tahoma,Arial,sans-serif;color:#182B3F}.page{width:210mm;height:297mm;overflow:hidden;padding:40mm 14mm 15mm;background:#fff url('+background+') center/100% 100% no-repeat}.doc-title{text-align:center;color:#182B3F;font-size:15pt;font-weight:900;margin:0 0 4mm;padding-bottom:2mm;border-bottom:2px solid #C9A16B}.groups{display:grid;grid-template-columns:1fr 1fr;gap:3mm 5mm;align-items:start}.group{border:1px solid #d9e0e5;border-radius:2mm;overflow:hidden;break-inside:avoid;background:rgba(255,255,255,.94)}.group h2{margin:0;background:#182B3F;color:#fff;font-size:9pt;padding:2mm 3mm;border-bottom:1px solid #C9A16B}.group table{width:100%;border-collapse:collapse;font-size:8pt;line-height:1.25}.group th,.group td{padding:1.4mm 2mm;text-align:right;vertical-align:top;border-bottom:1px solid #e9edf0}.group th{width:38%;font-weight:800;color:#526475;background:#f7f8f9}.group tr:last-child th,.group tr:last-child td{border-bottom:0}.print-note{position:fixed;bottom:8px;left:8px;background:#fff;color:#555;font:10px Tahoma;padding:5px}@media print{.print-note{display:none}}@media screen{body{background:#e8edf1;padding:16px}.page{margin:0 auto;box-shadow:0 4px 22px #0002}}</style></head><body><main class="page"><h1 class="doc-title">طلب نقل المعتمرين</h1><div class="groups">'+htmlSections+'</div></main><div class="print-note">طلب النقل — نموذج حقول وجداول بعمودين.</div><script>window.onload=()=>setTimeout(()=>window.print(),500)<\\/script></body></html>');
+   win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>طلب نقل — قوافل الحرمين</title><style>@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Tahoma,Arial,sans-serif;color:#182B3F}.page{width:210mm;height:297mm;overflow:hidden;padding:72mm 13mm 13mm;background:#fff url('+background+') center/100% 100% no-repeat}.intro{display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px solid #C9A16B;padding:0 1mm 2.5mm;margin-bottom:4mm}.intro strong{font-size:12pt;color:#182B3F}.intro span{font-size:8pt;color:#71808A}.groups{display:grid;grid-template-columns:1fr 1fr;gap:3mm 4mm;align-items:start}.group{border:1px solid #d5dce2;border-radius:2mm;overflow:hidden;break-inside:avoid;background:rgba(255,255,255,.97)}.group h2{display:flex;align-items:center;gap:2mm;margin:0;background:#182B3F;color:#fff;font-size:9pt;padding:2.2mm 3mm;border-bottom:1px solid #C9A16B}.section-no{display:inline-flex;align-items:center;justify-content:center;width:6mm;height:6mm;border-radius:1mm;background:#C9A16B;color:#182B3F;font-size:7pt;font-weight:900}.group table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8.5pt;line-height:1.35}.group th,.group td{padding:1.7mm 2.2mm;text-align:right;vertical-align:middle;border-bottom:1px solid #e9edf0;overflow-wrap:anywhere}.group th{width:39%;font-weight:800;color:#526475;background:#f5f7f8}.group td{font-weight:700;color:#182B3F}.group tr:last-child th,.group tr:last-child td{border-bottom:0}.group tr:nth-child(even) td{background:#fbfcfd}.print-note{position:fixed;bottom:8px;left:8px;background:#fff;color:#555;font:10px Tahoma;padding:5px}@media print{.print-note{display:none}}@media screen{body{background:#e8edf1;padding:16px}.page{margin:0 auto;box-shadow:0 4px 22px #0002}}</style></head><body><main class="page"><div class="intro"><strong>تفاصيل طلب النقل</strong><span>بيانات الرحلة والتنسيق التشغيلي</span></div><div class="groups">'+htmlSections+'</div></main><div class="print-note">الفورمة الرسمية — قوافل الحرمين</div><script>window.onload=()=>setTimeout(()=>window.print(),500)<\\/script></body></html>');
    win.document.close();
    $tr('transportRequestFeedback').textContent='تم تجهيز الرسالة على الفورمة الرسمية. اختر «حفظ بصيغة PDF» أو الطباعة من النافذة الجديدة.';
   }catch(e){console.error('official transport request',e);alert(e.message||'تعذر تجهيز الفورمة الرسمية.');}
