@@ -801,15 +801,21 @@ async function makePassportStickerPdf(p,templateBytes){
  canvas.width=Math.round(size.width*scale);canvas.height=Math.round(size.height*scale);
  const ctx=canvas.getContext('2d');if(!ctx)throw new Error('تعذر تجهيز بيانات ستيكر الجواز.');
  ctx.scale(scale,scale);ctx.direction='rtl';ctx.textBaseline='middle';ctx.fillStyle='#182B3F';
- const fit=(value,x,y,maxWidth,fontSize,align='center',color='#182B3F')=>{
+ const fit=(value,x,y,maxWidth,fontSize,align='center',color='#182B3F',outlined=false)=>{
   let n=fontSize;ctx.textAlign=align;ctx.fillStyle=color;
   do{ctx.font='bold '+n+'px Tahoma,Arial';if(ctx.measureText(String(value||'—')).width<=maxWidth)break;n--}while(n>8);
-  ctx.fillText(String(value||'—'),x,y,maxWidth);
+  const label=String(value||'—');
+  if(outlined){
+   ctx.save();ctx.lineJoin='round';ctx.lineWidth=0.85;ctx.strokeStyle='rgba(35,30,24,.78)';
+   ctx.shadowColor='rgba(0,0,0,.32)';ctx.shadowBlur=1.8;ctx.shadowOffsetX=0;ctx.shadowOffsetY=1;
+   ctx.strokeText(label,x,y,maxWidth);ctx.restore();
+  }
+  ctx.fillStyle=color;ctx.fillText(label,x,y,maxWidth);
  };
  const d=passportStickerData(p);
  // Keep the original template artwork and its printed QR exactly as supplied.
  // Center the pilgrim name in the white information panel and give it the approved gold accent.
- fit(d.name,452,132,390,25,'center','#c3a16b');
+ fit(d.name,452,132,390,25,'center','#c3a16b',true);
  // Keep each variable value aligned opposite its fixed label, with tighter row spacing.
  fit(d.passport,420,226,300,18);
  fit(d.tripDate,420,268,300,16);
