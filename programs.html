@@ -907,57 +907,83 @@ async function printIndividualBadge(id){
 }
 async function exportTripRawdaDocuments(){
  if(!activeTrip?.id)return alert('افتح الرحلة أولاً.');
- const win=window.open('','_blank');
- if(!win)return alert('يرجى السماح بالنوافذ المنبثقة حتى يتم تجهيز ملف حجز الروضة.');
+ const win=window.open('about:blank','_blank');
+ if(!win)return alert('يرجى السماح بالنوافذ المنبثقة للمنصة حتى يتم تجهيز ملف PDF.');
  const btn=$('exportRawdaDocumentsTrip'),old=btn?.innerHTML;
- if(btn){btn.disabled=true;btn.innerHTML='⏳ جارٍ تجهيز الجوازات والصور...';}
+ if(btn){btn.disabled=true;btn.innerHTML='⏳ جارٍ تجهيز ملف PDF...';}
+ const show=(msg)=>{try{win.document.open();win.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تجهيز PDF</title><body style="font-family:Tahoma,Arial;text-align:center;padding:35px;color:#182b3f"><h2>قوافل الحرمين</h2><p>'+esc(msg)+'</p></body></html>');win.document.close()}catch(e){}};
+ show('جارٍ جمع صور الجوازات والصور الشخصية وإنشاء ملف PDF...');
  try{
   const br=await db.from('bookings').select('id,status').eq('program_id',activeTrip.id);
   if(br.error)throw br.error;
   const ids=(br.data||[]).filter(x=>x.status!=='cancelled').map(x=>x.id);
   if(!ids.length)throw new Error('لا توجد حجوزات فعالة في هذه الرحلة.');
-  const pr=await db.from('pilgrims').select('id,booking_id,full_name,passport_number,passport_image_path,photo_path,profile_code').in('booking_id',ids).order('full_name');
+  const pr=await db.from('pilgrims').select('id,booking_id,full_name,passport_number,passport_image_path,photo_path,profile_code').in('booking_id',ids).order('created_at',{ascending:true});
   if(pr.error)throw pr.error;
-  // استبعاد سجل طيبة حسين علي الثاني من ملف تصدير الروضة فقط؛ يبقى الحجز والسجل المالي محفوظين.
-  const people=(pr.data||[]).filter(p=>p.profile_code!=='QH-93175896');
+  const raw=pr.data||[];
+  // طيبة حسين علي لها سجلان للحجز نفسه؛ نُظهر السجل الأول فقط في ملف الروضة دون المساس بالحجوزات أو الحسابات.
+  const seenRawdaNames=new Set();
+  const people=raw.filter(p=>{
+   if(p.profile_code==='QH-93175896')return false;
+   const key=String(p.full_name||'').replace(/\s+/g,' ').trim();
+   if(key==='طيبة حسين علي'){if(seenRawdaNames.has(key))return false;seenRawdaNames.add(key);}
+   return true;
+  });
   if(!people.length)throw new Error('لا يوجد معتمرون مسجلون في حجوزات هذه الرحلة.');
   await Promise.all(people.map(async p=>{
-   const results=await Promise.all([
-    p.passport_image_path?db.storage.from('pilgrim-photos').createSignedUrl(p.passport_image_path,3600):Promise.resolve({data:null}),
-    p.photo_path?db.storage.from('pilgrim-photos').createSignedUrl(p.photo_path,3600):Promise.resolve({data:null})
+   const [a,b]=await Promise.all([
+    p.passport_image_path?db.storage.from('pilgrim-photos').createSignedUrl(p.passport_image_path,3600):Promise.resolve({data:null,error:null}),
+    p.photo_path?db.storage.from('pilgrim-photos').createSignedUrl(p.photo_path,3600):Promise.resolve({data:null,error:null})
    ]);
-   p._passportUrl=results[0]?.data?.signedUrl||'';
-   p._photoUrl=results[1]?.data?.signedUrl||'';
+   p._passportUrl=a?.data?.signedUrl||'';p._photoUrl=b?.data?.signedUrl||'';
   }));
-  const missing=people.filter(p=>!p._passportUrl||!p._photoUrl).length;
-  const pages=people.map((p,i)=>{
-   const passport=p._passportUrl?'<img src="'+esc(p._passportUrl)+'" alt="صورة الجواز">':'<div class="missing">صورة الجواز غير متوفرة</div>';
-   const photo=p._photoUrl?'<img src="'+esc(p._photoUrl)+'" alt="الصورة الشخصية">':'<div class="missing">الصورة الشخصية غير متوفرة</div>';
-   return '<article class="sheet"><header class="sheet-head"><div class="brand">قوافل الحرمين للحج والعمرة</div><h1>مستندات حجز الروضة</h1><div class="trip">'+esc(activeTrip.title||'الرحلة')+' — '+esc(activeTrip.departure_date||'')+'</div></header>'+
-    '<div class="person"><strong>'+esc(p.full_name||'اسم غير مسجل')+'</strong><span>رقم الجواز: '+esc(p.passport_number||'غير مسجل')+'</span><span class="count">المعتمر '+(i+1)+' من '+people.length+'</span></div>'+
-    '<div class="documents"><section class="doc passport"><h2>صورة الجواز</h2><div class="frame">'+passport+'</div></section><section class="doc personal"><h2>الصورة الشخصية</h2><div class="frame">'+photo+'</div></section></div>'+
-    '<footer>قوافل الحرمين — مستندات المعتمر لحجز الروضة الشريفة</footer></article>';
-  }).join('');
-  const title='جوازات وصور حجز الروضة — '+(activeTrip.title||'الرحلة');
-  win.document.open();
-  win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><style>'+
-   '*{box-sizing:border-box}html,body{margin:0;padding:0;background:#e9edf0;color:#182b3f;font-family:Tahoma,Arial,sans-serif}'+
-   '@page{size:A4 portrait;margin:0}.sheet{width:210mm;height:297mm;background:#fff;margin:8mm auto;padding:12mm 13mm 10mm;overflow:hidden;page-break-after:always;break-after:page;position:relative}.sheet:last-child{page-break-after:auto;break-after:auto}'+
-   '.sheet-head{text-align:center;border-bottom:1px solid #c9a16b;padding-bottom:6mm}.brand{font-size:4mm;font-weight:900;color:#182b3f}h1{font-size:7mm;margin:3mm 0 1.5mm;color:#182b3f}.trip{font-size:3.5mm;color:#687986}'+
-   '.person{display:flex;align-items:center;gap:5mm;flex-wrap:wrap;padding:7mm 0 6mm;border-bottom:1px solid #e2e7eb}.person strong{font-size:5mm;color:#182b3f}.person span{font-size:3.4mm;color:#536574}.person .count{margin-right:auto}'+
-   '.documents{display:grid;grid-template-columns:minmax(0,1fr) 58mm;gap:7mm;align-items:start;direction:ltr;padding-top:9mm}.doc{direction:rtl;min-width:0}.doc h2{font-size:4mm;text-align:center;margin:0 0 4mm;color:#182b3f}'+
-   '.frame{width:100%;height:122mm;border:1px solid #c9a16b;border-radius:2mm;background:#fafafa;display:flex;align-items:center;justify-content:center;padding:2mm;overflow:hidden}.personal .frame{height:82mm}.frame img{display:block;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}.missing{font-size:3.5mm;color:#9a6a35;text-align:center;padding:5mm}'+
-   'footer{position:absolute;bottom:8mm;left:13mm;right:13mm;border-top:1px solid #e2e7eb;padding-top:3mm;text-align:center;color:#7b8992;font-size:2.8mm}@media print{html,body{background:#fff}.sheet{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}@media screen{.sheet{box-shadow:0 2mm 8mm #182b3f22}}'+
-   '</style></head><body>'+pages+'<script>window.addEventListener("load",async()=>{const imgs=[...document.images];await Promise.all(imgs.map(img=>img.decode?img.decode().catch(()=>{}):new Promise(resolve=>{if(img.complete)return resolve();img.onload=resolve;img.onerror=resolve;})));setTimeout(()=>{window.focus();window.print();},500);});<\\/script></body></html>');
-  win.document.close();
-  if(missing)alert('تم تجهيز '+people.length+' صفحة. يوجد '+missing+' معتمر لديه صورة جواز أو صورة شخصية مفقودة؛ ستظهر ملاحظة في صفحته.');
+  const PDFLib=await getBadgePdfLib(),pdf=await PDFLib.PDFDocument.create();
+  const W=1240,H=1754;
+  async function loadImage(url){
+   if(!url)return null;
+   const res=await fetch(url);if(!res.ok)throw new Error('تعذر تنزيل إحدى الصور من التخزين.');
+   const blob=await res.blob();
+   return await new Promise((resolve,reject)=>{const u=URL.createObjectURL(blob),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);resolve(im)};im.onerror=()=>{URL.revokeObjectURL(u);reject(new Error('تعذر قراءة إحدى الصور'))};im.src=u});
+  }
+  function fitImage(ctx,im,x,y,w,h){
+   if(!im)return;
+   const scale=Math.min(w/im.width,h/im.height),dw=im.width*scale,dh=im.height*scale;
+   ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
+  }
+  for(let i=0;i<people.length;i++){
+   show('جارٍ تجهيز صفحة '+(i+1)+' من '+people.length+'...');
+   const p=people[i],canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
+   const ctx=canvas.getContext('2d');if(!ctx)throw new Error('تعذر إنشاء صفحة PDF.');
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.direction='rtl';ctx.textAlign='center';
+   ctx.fillStyle='#182b3f';ctx.font='bold 42px Tahoma,Arial';ctx.fillText('قوافل الحرمين للحج والعمرة',W/2,95);
+   ctx.font='bold 48px Tahoma,Arial';ctx.fillText('مستندات حجز الروضة',W/2,165);
+   ctx.fillStyle='#c9a16b';ctx.fillRect(100,195,W-200,3);
+   ctx.fillStyle='#182b3f';ctx.font='bold 42px Tahoma,Arial';ctx.fillText(p.full_name||'اسم غير مسجل',W/2,275);
+   ctx.font='30px Tahoma,Arial';ctx.fillText('رقم الجواز: '+(p.passport_number||'غير مسجل'),W/2,330);
+   ctx.fillStyle='#182b3f';ctx.font='bold 34px Tahoma,Arial';ctx.fillText('صورة الجواز',W/2,410);
+   ctx.strokeStyle='#c9a16b';ctx.lineWidth=3;ctx.strokeRect(85,445,1070,735);
+   const passport=await loadImage(p._passportUrl);fitImage(ctx,passport,100,460,1040,705);
+   ctx.font='bold 34px Tahoma,Arial';ctx.fillText('الصورة الشخصية',W/2,1270);
+   ctx.strokeRect(360,1310,520,350);
+   const photo=await loadImage(p._photoUrl);fitImage(ctx,photo,375,1325,490,320);
+   ctx.fillStyle='#7b8992';ctx.font='24px Tahoma,Arial';ctx.fillText('قوافل الحرمين — '+(activeTrip.title||'الرحلة'),W/2,1705);
+   const png=await pdf.embedPng(canvas.toDataURL('image/png'));
+   const page=pdf.addPage([595.28,841.89]);page.drawImage(png,{x:0,y:0,width:595.28,height:841.89});
+  }
+  const bytes=await pdf.save(),blob=new Blob([bytes],{type:'application/pdf'}),url=URL.createObjectURL(blob);
+  const filename='جوازات-وصور-الروضة-'+(activeTrip.title||'الرحلة').replace(/[\\/:*?"<>|]/g,'-')+'.pdf';
+  try{
+   win.document.open();
+   win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تنزيل ملف الروضة PDF</title><style>body{font-family:Tahoma,Arial;background:#f3f5f7;color:#182b3f;text-align:center;padding:30px 18px}main{max-width:520px;margin:12vh auto;background:white;border-radius:18px;padding:28px;box-shadow:0 5px 25px #182b3f18}a{display:inline-block;background:#c9a16b;color:#102b43;text-decoration:none;font-weight:bold;padding:16px 28px;border-radius:12px;font-size:19px;margin:15px}p{line-height:1.9}</style></head><body><main><h2>تم تجهيز ملف PDF بنجاح</h2><p>عدد الصفحات: '+people.length+'</p><a id="downloadPdf" href="'+url+'" download="'+esc(filename)+'">⬇️ تنزيل ملف PDF</a><p>إذا فتح الملف للمعاينة على الآيفون، اضغط زر المشاركة ثم «حفظ في الملفات».</p></main></body></html>');
+   win.document.close();
+   setTimeout(()=>{try{win.document.getElementById('downloadPdf')?.click()}catch(e){}},400);
+  }catch(e){win.location.href=url}
  }catch(e){
   console.error('exportTripRawdaDocuments',e);
-  try{win.close()}catch(_){}
-  alert(e?.message||'تعذر تجهيز مستندات حجز الروضة.');
+  try{win.document.body.innerHTML='<div style="font-family:Tahoma;text-align:center;padding:30px">تعذر تجهيز ملف PDF: '+esc(e?.message||e)+'</div>'}catch(_){}
+  alert(e?.message||'تعذر تجهيز ملف PDF.');
  }finally{if(btn){btn.disabled=false;btn.innerHTML=old||'📑 تصدير جوازات وصور الروضة';}}
 }
-
 async function printTripBadges(){
  const list=allProgramPilgrims||[];if(!activeTrip||!list.length)return alert('لا يوجد معتمرون في هذه الرحلة.');
  try{await printOriginalBadgePdfs(list,'باجات الرحلة — '+(activeTrip.title||'قوافل الحرمين'))}catch(e){console.error(e);alert(e.message||'تعذر تجهيز الباجات الأمامية')}
