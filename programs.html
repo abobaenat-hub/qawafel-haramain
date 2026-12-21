@@ -905,7 +905,7 @@ async function printIndividualBadge(id){
  const x=(allProgramPilgrims||[]).find(p=>p.id===id);if(!x)return alert('تعذر العثور على المعتمر.');
  try{await printOriginalBadgePdfs([x],'الباج الأمامي — '+(x.full_name||''))}catch(e){console.error(e);alert(e.message||'تعذر تجهيز الباج الأمامي')}
 }
-async async function exportTripRawdaDocuments(){
+async function exportTripRawdaDocuments(){
  if(!activeTrip?.id)return alert('افتح الرحلة أولاً.');
  const win=window.open('','_blank');
  if(!win)return alert('يرجى السماح بالنوافذ المنبثقة حتى يتم تجهيز ملف حجز الروضة.');
