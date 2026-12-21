@@ -123,8 +123,12 @@ function chooseSelectedAirlinePilgrims(people){
 }
 function confirmSelectedAirlineChoice(){const ids=new Set([...document.querySelectorAll('.selected-airline-check:checked')].map(x=>String(x.value)));$('selectedAirlineModal').classList.remove('show');if(selectedAirlineResolver){selectedAirlineResolver(ids);selectedAirlineResolver=null;}}
 function cancelSelectedAirlineChoice(){$('selectedAirlineModal').classList.remove('show');if(selectedAirlineResolver){selectedAirlineResolver(null);selectedAirlineResolver=null;}}
-function exportAirlineExcelSelected(){return exportAirlineExcel(true);}
-async function exportAirlineExcel(selectedOnly=false){
+function exportAirlineExcelSelected(){
+ const ids=[...selected].map(String);
+ if(!ids.length){alert('حدد جواز معتمر واحداً على الأقل من بطاقات المعتمرين أولاً.');return;}
+ return exportAirlineExcel(true,ids);
+}
+async function exportAirlineExcel(selectedOnly=false,selectedIds=[]){
  const pf=$('programFilter').value;
  if(currentType!=='جو'){alert('اختر تبويب «معتمرو الجو» أولاً.');return;}
  if(!pf){alert('اختر الرحلة الجوية أولاً حتى يتم تعبئة بيانات معتمري هذه الرحلة فقط.');return;}
@@ -133,9 +137,10 @@ async function exportAirlineExcel(selectedOnly=false){
  if(!allTripPeople.length){alert('لا يوجد معتمرون مسجلون في هذه الرحلة.');return;}
  let list=[];
  if(selectedOnly){
-  const chosen=await chooseSelectedAirlinePilgrims(allTripPeople);
-  if(chosen===null)return;
-  list=allTripPeople.filter(x=>chosen.has(String(x.id)));
+  const requested=new Set(selectedIds.map(String));
+  list=allTripPeople.filter(x=>requested.has(String(x.id)));
+  if(!list.length){alert('التحديد الحالي لا يحتوي على معتمرين من الرحلة المختارة. لم يتم إنشاء أي ملف.');return;}
+  if(list.length!==requested.size){alert('بعض الأسماء المحددة لا تتبع الرحلة المختارة؛ تم إيقاف التصدير لمنع إدراج بيانات غير مقصودة.');return;}
  }else{
   const includeUnissued=await chooseUnissuedVisaPilgrims(allTripPeople);
   if(includeUnissued===null)return;
