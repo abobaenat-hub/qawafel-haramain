@@ -916,9 +916,10 @@ async function exportTripRawdaDocuments(){
   if(br.error)throw br.error;
   const ids=(br.data||[]).filter(x=>x.status!=='cancelled').map(x=>x.id);
   if(!ids.length)throw new Error('لا توجد حجوزات فعالة في هذه الرحلة.');
-  const pr=await db.from('pilgrims').select('id,booking_id,full_name,passport_number,passport_image_path,photo_path').in('booking_id',ids).order('full_name');
+  const pr=await db.from('pilgrims').select('id,booking_id,full_name,passport_number,passport_image_path,photo_path,profile_code').in('booking_id',ids).order('full_name');
   if(pr.error)throw pr.error;
-  const people=pr.data||[];
+  // استبعاد سجل طيبة حسين علي الثاني من ملف تصدير الروضة فقط؛ يبقى الحجز والسجل المالي محفوظين.
+  const people=(pr.data||[]).filter(p=>p.profile_code!=='QH-93175896');
   if(!people.length)throw new Error('لا يوجد معتمرون مسجلون في حجوزات هذه الرحلة.');
   await Promise.all(people.map(async p=>{
    const results=await Promise.all([
