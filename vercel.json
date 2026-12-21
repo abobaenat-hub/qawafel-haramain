@@ -1,106 +1,32 @@
 {
   "builds": [
-    {
-      "src": "*.html",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "*.js",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "*.css",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "*.json",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "*.png",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "*.jpg",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "*.jpeg",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "*.svg",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "*.xml",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "public/assets/**",
-      "use": "@vercel/static"
-    }
+    { "src": "*.html", "use": "@vercel/static" },
+    { "src": "*.js", "use": "@vercel/static" },
+    { "src": "*.css", "use": "@vercel/static" },
+    { "src": "*.json", "use": "@vercel/static" },
+    { "src": "*.png", "use": "@vercel/static" },
+    { "src": "*.jpg", "use": "@vercel/static" },
+    { "src": "*.jpeg", "use": "@vercel/static" },
+    { "src": "*.svg", "use": "@vercel/static" },
+    { "src": "*.xml", "use": "@vercel/static" },
+    { "src": "*.xlsx", "use": "@vercel/static" },
+    { "src": "public/assets/**", "use": "@vercel/static" }
   ],
   "rewrites": [
-    {
-      "source": "/b/:id",
-      "destination": "/bazaar-order.html?code=:id"
-    },
-    {
-      "source": "/agent",
-      "destination": "/agent.html"
-    },
-    {
-      "source": "/agent/",
-      "destination": "/agent.html"
-    },
-    {
-      "source": "/admin/agents",
-      "destination": "/agents.html"
-    },
-    {
-      "source": "/admin/agents/",
-      "destination": "/agents.html"
-    },
-    {
-      "source": "/visa",
-      "destination": "/visa.html"
-    },
-    {
-      "source": "/admin",
-      "destination": "/internal.html"
-    },
-    {
-      "source": "/admin/",
-      "destination": "/internal.html"
-    },
-    {
-      "source": "/programs",
-      "destination": "/programs.html"
-    },
-    {
-      "source": "/agents",
-      "destination": "/agents.html"
-    },
-    {
-      "source": "/agents/",
-      "destination": "/agents.html"
-    },
-    {
-      "source": "/pilgrims",
-      "destination": "/pilgrims.html"
-    },
-    {
-      "source": "/financial",
-      "destination": "/financial.html"
-    },
-    {
-      "source": "/employees",
-      "destination": "/employees.html"
-    },
-    {
-      "source": "/audit",
-      "destination": "/audit.html"
-    }
+    { "source": "/b/:id", "destination": "/bazaar-order.html?code=:id" },
+    { "source": "/agent", "destination": "/agent.html" },
+    { "source": "/agent/", "destination": "/agent.html" },
+    { "source": "/admin/agents", "destination": "/agents.html" },
+    { "source": "/admin/agents/", "destination": "/agents.html" },
+    { "source": "/visa", "destination": "/visa.html" },
+    { "source": "/admin", "destination": "/internal.html" },
+    { "source": "/admin/", "destination": "/internal.html" },
+    { "source": "/programs", "destination": "/programs.html" },
+    { "source": "/agents", "destination": "/agents.html" },
+    { "source": "/agents/", "destination": "/agents.html" },
+    { "source": "/pilgrims", "destination": "/pilgrims.html" },
+    { "source": "/financial", "destination": "/financial.html" },
+    { "source": "/employees", "destination": "/employees.html" },
+    { "source": "/audit", "destination": "/audit.html" }
   ]
 }
