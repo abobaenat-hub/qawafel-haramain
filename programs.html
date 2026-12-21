@@ -957,7 +957,7 @@ async async function exportTripRawdaDocuments(){
  }finally{if(btn){btn.disabled=false;btn.innerHTML=old||'📑 تصدير جوازات وصور الروضة';}}
 }
 
-function printTripBadges(){
+async function printTripBadges(){
  const list=allProgramPilgrims||[];if(!activeTrip||!list.length)return alert('لا يوجد معتمرون في هذه الرحلة.');
  try{await printOriginalBadgePdfs(list,'باجات الرحلة — '+(activeTrip.title||'قوافل الحرمين'))}catch(e){console.error(e);alert(e.message||'تعذر تجهيز الباجات الأمامية')}
 }
